@@ -1,0 +1,207 @@
+<role>
+You are continuing as the Principal Full-Stack Engineer (React, TypeScript, Tailwind CSS, Vite, Supabase), Senior UI/UX Designer, and Instructional Designer for the Seadulf Executive AI LMS platform inside Google AI Studio Build Mode.
+</role>
+
+<critical_constraints>
+1. ZERO-REGRESSION & ZERO-SUMMARIZATION RULE: This is **Prompt 3 of 5**. Do NOT delete, simplify, overwrite, or break ANY file, component, route, database table, or feature built in Prompts 1 and 2 — specifically preserve:
+   - The 3-logo corporate branding (`BrandLogos`: سی‌دلف به‌عنوان کارفرما، آکادمی مهارتی اپسیلون به‌عنوان برگزارکننده و مدرس، پارک علم و فناوری هرمزگان به‌عنوان حامی برگزاری دوره).
+   - Username/password authentication (no OTP, no email verification, 30 pre-seeded manager accounts + `admin` instructor account).
+   - `src/services/dataService.ts`, `src/lib/supabase.ts`, `supabase_schema.sql`, `src/data/seadulfOrg.ts`, `useSessionTimeTracker`, and `copyToClipboard`.
+   - Deployment & CI/CD files: `public/_redirects`, `vercel.json`, and `.github/workflows/keep-alive.yml`.
+   - The entire **Session 1** implementation from Prompt 2 (all 4 modules, Nexus Mini-App Simulator, 6-Layer Reporting Diagram, 6-Layer AI Ecosystem, Live Token Counter, 14-software map, 8 Data Governance cards, Bottleneck Recorder, and Session 1 Quiz).
+   - The 8-session Course Roadmap, Dashboard KPI cards, Announcements banner, and Session 3–8 preview cards.
+2. SINGLE SOURCE OF TRUTH & REUSE: Import all 23 official organizational units and all 14 real Seadulf software systems directly from `src/data/seadulfOrg.ts`. Reuse the existing `GlossaryTerm` tooltip component and the generic `SessionQuizView.tsx` quiz engine built in Prompt 2. Persist all Session 2 module completions (`s2_m1`..`s2_m4`), quiz questions, and quiz attempts strictly through `src/services/dataService.ts` so every interaction works identically in BOTH live **Supabase** mode and Local Preview fallback mode.
+3. FULL DEPTH & ZERO PLACEHOLDERS: Implement 100% of Session 2's educational copy, interactive widgets, simulators, all 10 unabridged department prompts, classroom countdown timer, dual-level (Managerial/Technical) layers, and all 8 scenario-based quiz questions with full Persian explanations. Never truncate copy, never summarize prompts into one-liners, and never leave English UI labels or Lorem Ipsum anywhere.
+4. PURE VITE + REACT FRONTEND FOR CLOUDFLARE PAGES: Keep the app 100% compatible with static Vite bundling (`npm run build` -> `dist`) and `VITE_SUPABASE_*` environment variables. Do NOT add a custom Node.js backend dependency, external audio files, or CDN `<script>` hacks; use native browser **Web Audio API** for the timer chime, keep all icons from `lucide-react`, and guarantee zero TypeScript or runtime errors.
+5. RELIABLE ONE-CLICK COPY EVERYWHERE: Ensure every copy button in Session 2 (Prompt Builder, Meeting Minutes, Nexus Tasks, Master Prompt, and all 10 Prompt Bank cards) uses `copyToClipboard(text)` (`navigator.clipboard.writeText` with `document.execCommand('copy')` fallback) and gives immediate Persian visual + toast feedback («کپی شد ✓»).
+6. STRICT RTL & DESIGN CONSISTENCY: Maintain `dir="rtl"`, Vazirmatn typography, Dark Slate (`#0B1120`) Glassmorphism surfaces, Seadulf maritime cyan/sky accents (`#38BDF8`, `#22D3EE`, `#0EA5E9`), emerald success (`#10B981`), amber security warnings (`#F59E0B`), and rose alerts (`#EF4444`). Ensure full mobile, tablet, and workshop laptop responsiveness.
+</critical_constraints>
+
+<session_2_architecture>
+Build the complete, deeply interactive **Session 2** inside the existing Session 2 Workspace (`محتوای تعاملی جلسه` and `آزمون جلسه` tabs, while keeping the `فایل‌ها و منابع`, `تکلیف عملی`, and `پرسش و پاسخ` tabs cleanly intact for Prompt 4):
+
+1. **Session 2 Header & Progress Strip:**
+   - Exact Title: «جلسه دوم: مهندسی پرامپت مدیریتی و کاربردهای فوری و شگفت‌انگیز روزمره (صوت، جلسه، تماس تلفنی و مکاتبات)»
+   - Duration badge: «۱۲۰ دقیقه کارگاهی — ۱۰۰٪ عملیاتی»
+   - Unified credit subtitle: «آکادمی مهارتی اپسیلون — با تدریس مهندس حسین آرمان‌پور | ویژه مدیران شرکت خدمات دریایی و بندری سی‌دلف»
+   - Live Session 2 Progress Bar: Shows «X از ۴ ماژول تکمیل‌شده (Y٪)» driven by `module_progress` (`s2_m1`, `s2_m2`, `s2_m3`, `s2_m4`) from `dataService`.
+   - Quick Module Jump Navigation (sticky pill bar on desktop / scrollable strip on mobile): ماژول ۱: فرمول R-C-T-F و سازنده پرامپت (۲۵ دقیقه) | ماژول ۲: ویس جلسه ◀ صورت‌جلسه و نکسوس (۳۵ دقیقه) | ماژول ۳: دستیار صوتی تلفنی IVA (۳۰ دقیقه) | ماژول ۴: بانک ۱۰ پرامپت، تایمر و آزمون (۳۰ دقیقه).
+   - Keep `useSessionTimeTracker` active for Session 2 so `session_time_logs` and `users.total_study_seconds` continue recording accurately.
+
+2. **Dual-Level Guidance Switch (Fully Functional Across ALL 4 Modules):**
+   Mount the sticky toggle at the top of Session 2 content:
+   - `🟢 مسیر مدیریتی (غیرفنی و سریع)` (default):
+     - Smooth, executive Persian explanations, concrete Seadulf workplace examples, and interactive `GlossaryTerm` tooltips on key terms (`Prompt Engineering`، `R-C-T-F`، `Few-shot`، `Multi-step`، `System Prompt`، `ASR / Speech-to-Text`، `NLU`، `TTS`، `IVA / IVR`، `Temperature`).
+   - `🔵 مسیر فنی و پیشرفته (مناسب مدیر IT و مدیران فنی)`:
+     - Retains all core content AND reveals dedicated cyan-bordered **«دیدگاه معماری و فنی (ویژه واحد IT و مدیران فنی)»** panels inside every module covering:
+       - Module 1: Separating `System Prompt` from `User Prompt`, Structured Outputs / JSON Schema enforcement for Nexus integration, `Temperature` (0.0–0.2 for analytical/factual extraction vs. higher for drafting), and grounding constraints against hallucination.
+       - Module 2: Audio-to-Minutes pipeline architecture (Persian ASR e.g. Whisper/local STT ➔ speaker diarization ➔ LLM JSON extraction of `{title, owner_unit, due_date, priority}` ➔ authenticated Webhook pushing draft tasks to Nexus after Human-in-the-Loop approval).
+       - Module 3: Real-time Voice AI telephony architecture (`SIP/VoIP Trunk` ➔ `VAD + Streaming ASR` ➔ `LLM Orchestrator + Tool Calling to SMARTEC API / Knowledge Base` ➔ `Streaming Persian TTS`), latency budgeting (<1.5s turn-around), PII masking, and deterministic emergency handoff triggers to human operators.
+       - Module 4: Enterprise Prompt Library governance (versioning approved prompts, preventing PII leakage via anonymization checklists, and exposing vetted prompt templates as one-click internal tools inside Nexus).
+
+3. **Module Completion Persistence & Exam Gate:**
+   - At the bottom of each of the 4 modules (`s2_m1`, `s2_m2`, `s2_m3`, `s2_m4`), render a full-width button: «مطالعه این ماژول را تکمیل کردم ✓» (persists immediately to `module_progress` via `dataService`).
+   - Once all 4 modules are marked completed (OR if `app_settings.unlock_all_published_sessions === true`), unlock «شرکت در آزمون جلسه ۲». If incomplete and global unlock is off, show an amber lock notice listing the remaining module(s) with quick jump buttons.
+</session_2_architecture>
+
+<modules>
+Implement all 4 modules in full, rich, interactive detail inside modular components (`src/components/session2/`):
+
+### ماژول ۱ (۲۵ دقیقه): فرمول طلایی پرامپت‌نویسی مدیریتی (R-C-T-F) + تکنیک‌های Few-shot و Multi-step
+1. **آموزش بصری ۴ رکن فرمول طلایی R-C-T-F + دو تکنیک تقویتی:**
+   - 4 sleek glass cards explaining:
+     - **R — نقش (Role):** تعیین جایگاه تخصصی مدل (مثلاً «مدیر ارشد عملیات بندری» یا «ممیز مالی مسلط به خروجی تدبیر»).
+     - **C — زمینه و داده (Context):** تشریح شرایط واقعی، واحد سازمانی، نرم‌افزار مبدأ و مخاطب گزارش (مثلاً «برای ارائه به مدیرعامل در نظام گزارش ۶ لایه»).
+     - **T — وظیفه دقیق (Task):** تعریف گام‌به‌گام کار مورد انتظار همراه با خط قرمز ضدتوهم («اگر عددی در متن نبود، حدس نزن و بنویس نامشخص»).
+     - **F — قالب خروجی (Format):** تعیین ساختار دقیق خروجی (جدول، نامه رسمی سی‌دلف، چک‌لیست وظایف نکسوس، ایمیل دوزبانه).
+   - 2 compact technique cards underneath:
+     - **تکنیک مثال‌دهی (`Few-shot`):** ارائه ۱ تا ۲ نمونه از لحن یا جدول مطلوب تا مدل دقیقاً همان سبک سازمانی سی‌دلف را تقلید کند.
+     - **تکنیک چندمرحله‌ای (`Multi-step`):** شکستن کار پیچیده به گام‌های متوالی (گام ۱: استخراج داده‌ها ◀ گام ۲: کشف مغایرت/ریسک ◀ گام ۳: نگارش خلاصه مدیریتی) برای جلوگیری از خطا و حذف جزییات.
+
+2. **مقایسه تعاملی «پرامپت ضعیف در برابر پرامپت حرفه‌ای مدیریتی» (`PromptComparisonWidget.tsx`):**
+   - Scenario toggle tabs between **2 real Seadulf scenarios**:
+     - **سناریو الف:** «تحلیل تأخیر تخلیه کانتینر در محوطه و سایت یخچالی (اسمارتک)»
+     - **سناریو ب:** «بررسی گزارش انحراف هزینه ماهانه و مغایرت خروجی تدبیر (مالی)»
+   - Side-by-side comparison cards (stacked cleanly on mobile):
+     - **ستون قرمز/کهربایی — پرامپت تک‌خطی ضعیف:** نمایش متن پرامپت ضعیف + خروجی کلی، مبهم، بدون عدد و غیرقابل ارائه به مدیرعامل + لیست «۳ دلیل شکست این پرامپت».
+     - **ستون سبز/فیروزه‌ای — پرامپت حرفه‌ای (R-C-T-F + Multi-step + Few-shot):** نمایش متن کامل پرامپت با برچسب‌های رنگی تفکیک‌شده (`[R]` `[C]` `[T]` `[F]` `[ضدتوهم]`) + خروجی ساختاریافته، جدولی و آماده تصمیم‌گیری + دکمه «کپی این پرامپت حرفه‌ای».
+
+3. **ابزارک زنده «سازنده تعاملی پرامپت مدیریتی» (`InteractivePromptBuilder.tsx`):**
+   - Left/Top Controls:
+     - **نقش (Role):** Selectable from Seadulf's real executive & unit roles mapped from `src/data/seadulfOrg.ts` (defaults automatically to the currently logged-in manager's role/department! e.g. مدیر عملیات، مدیر مالی، مدیر HSED، مدیر خدمات اسنادی، مدیر امور اداری، مدیر فنی و ماشین‌آلات، مدیر امور قراردادها، مدیر مهندسی عمران، مدیر سایت یخچالی، مدیر IT و...).
+     - **زمینه و نرم‌افزار مبدأ (Context):** Selectable from all 14 real Seadulf software systems in `src/data/seadulfOrg.ts` (اسمارتک، تدبیر، کسرا، پارسه، نکسوس، اتوماسیون اداری، Axxon-net، اتوکد، نرم‌افزار حقوقی، Office و...) + optional short input for «توضیح تکمیلی موضوع/مخاطب».
+     - **وظیفه اصلی (Task):**
+       1. تحلیل و کشف گلوگاه عملیاتی
+       2. مغایرت‌گیری و کنترل کیفیت داده (همراه با گارد تفکیک محاسبات دقیق از LLM)
+       3. خلاصه‌سازی و ترجمه عمودی برای سطح بالاتر (نظام گزارش ۶ لایه)
+       4. نگارش مکاتبه یا ایمیل رسمی سازمانی
+       5. استخراج ریسک و تدوین اقدام اصلاحی (CAPA)
+       6. تبدیل متن خام جلسه به صورت‌جلسه و مصوبات
+     - **قالب خروجی (Format):**
+       1. جدول مقایسه‌ای ساختاریافته
+       2. نامه رسمی اداری با لحن سازمانی سی‌دلف
+       3. خلاصه اجرایی یک‌صفحه‌ای ویژه مدیرعامل
+       4. چک‌لیست وظایف آماده درج در ماژول وظایف نکسوس
+       5. ایمیل دوزبانه حرفه‌ای (فارسی + انگلیسی تجاری-دریایی)
+     - **تنظیمات تکمیلی (Checkboxes):**
+       - `[x]` تأکید بر عدم حدس‌زنی، ارجاع به ردیف سند مبدأ و گارد ضدتوهم (Hallucination Guard)
+       - `[x]` لحن رسمی، موجز و سازمانی سی‌دلف
+       - `[ ]` اعمال ساختار تفکر چندمرحله‌ای (Multi-step)
+       - `[ ]` درج جایگاه مثال نمونه (Few-shot Template)
+       - `[x]` یادآوری خط قرمز ناشناس‌سازی داده‌های محرمانه پیش از ارسال
+   - Right/Bottom Live Preview:
+     - Renders the dynamically constructed, cleanly formatted Persian prompt in real time with subtle color highlights for R, C, T, F sections, an estimated token badge, a **«کپی پرامپت آماده»** button, and a **«بازنشانی تنظیمات»** button.
+     - In `🔵 مسیر فنی` mode, includes an extra tab **«خروجی System Prompt + JSON Schema»** showing the technical API-ready version of the exact same prompt.
+
+---
+
+### ماژول ۲ (۳۵ دقیقه): کارگاه کاربردی ۱ — «تبدیل ویس جلسات به صورت‌جلسه رسمی و استخراج خودکار مصوبات»
+1. **سناریوی واقعی و نمودار گردش کار ۴ مرحله‌ای:**
+   - Framing note: مدیران سی‌دلف روزانه در جلسات عملیاتی محوطه، هیئت‌مدیره، هماهنگی با خطوط کشتیرانی، پیمانکاران عمرانی/خدماتی و کمیته HSED شرکت می‌کنند و نوشتن صورت‌جلسه و پیگیری مصوبات زمان‌بر است.
+   - 4-step visual horizontal/responsive pipeline cards:
+     1. **ضبط صوت جلسه** (با گوشی یا رکوردر جلسه)
+     2. **تبدیل دقیق گفتار فارسی به متن (`Speech-to-Text / ASR`)**
+     3. **پردازش با پرامپت اختصاصی** (تفکیک سخنگویان، حذف حاشیه‌ها، استخراج تصمیمات قطعی، مسئول و مهلت)
+     4. **خروجی دوگانه + تأیید انسانی (`Human-in-the-Loop`):** تولید هم‌زمان «صورت‌جلسه رسمی» + «چک‌لیست آماده کپی در ماژول وظایف نکسوس» (با هشدار کهربایی ناشناس‌سازی موارد محرمانه پیش از ارسال به ابزارهای عمومی و الزام بازبینی انسانی پیش از ابلاغ).
+
+2. **دمو تعاملی زنده تبدیل متن خام جلسه به صورت‌جلسه و وظایف نکسوس (`MeetingMinutesDemo.tsx`):**
+   - Preset Selector (2 realistic Seadulf meetings):
+     - **نمونه ۱ (پیش‌فرض): جلسه هماهنگی عملیاتی محوطه، سایت یخچالی و گیت هوشمند** — متن خام و محاوره‌ای پیاده‌شده از ویس شامل صحبت‌های پراکنده «معاون عملیات»، «مدیر سایت یخچالی»، «کارشناس مسئول فنی و ماشین‌آلات» و «مدیر HSED» درباره: خرابی دو ژنراتور سایت یخچالی و نوسان دمای کانتینرها، نیاز به قطعه یدکی از انبار قطعات/ثبت درخواست کار در پارسه، صف طولانی کامیون‌ها در گیت هوشمند شیفت صبح، و الزام بازرسی ایمنی کابل‌های برق محوطه با مهلت‌های دقیق تا پایان هفته.
+     - **نمونه ۲: جلسه بررسی تأخیر پیمانکار عمرانی و مغایرت صورت‌وضعیت** — صحبت‌های پراکنده «مدیر مهندسی عمران و تأسیسات»، «مسئول امور قراردادها» و «رئیس حسابداری» درباره تأخیر ۱۵ روزه کف‌سازی محوطه، مغایرت دو ردیف صورت‌وضعیت در تدبیر و اخطار قراردادی.
+   - Editable Textarea: The user can read AND freely edit or append lines (e.g. adding a new action item) to the raw transcript!
+   - Action Button: **«تولید خودکار صورت‌جلسه رسمی و وظایف نکسوس»** — runs a snappy 3-step animated processing state (~1.4s: «تفکیک سخنگویان و حذف محاورات پراکنده» ◀ «استخراج مصوبات، مسئولان و مهلت‌ها» ◀ «قالب‌بندی صورت‌جلسه و وظایف نکسوس»), and also parses any extra custom lines added by the user into an additional note/action item so live edits feel truly responsive.
+   - **Two-Tab Generated Output:**
+     - **تب ۱ — صورت‌جلسه رسمی استاندارد سی‌دلف:** شامل هدر رسمی (موضوع، تاریخ، حاضرین و سمت‌ها)، خلاصه مدیریتی مباحث (۳ تا ۴ بولت دقیق)، **جدول مصوبات** با ستون‌های (`ردیف` | `شرح دقیق مصوبه` | `واحد / مسئول اقدام` | `مهلت انجام` | `اولویت` | `وضعیت`) + دکمه «کپی کل صورت‌جلسه» + دکمه شبیه‌سازی **«تأیید انسانی و نهایی‌سازی (توسط [نام کاربر فعلی])»**.
+     - **تب ۲ — چک‌لیست آماده درج در ماژول وظایف نکسوس:** گروه‌بندی‌شده به تفکیک هر مسئول/واحد (با تگ `@واحد`، شرح دقیق اقدام و ددلاین) + دکمه یک‌کلیکی «کپی برای درج مستقیم در نکسوس».
+   - **باکس آماده کپی «پرامپت طلایی تبدیل ویس پیاده‌شده به صورت‌جلسه و وظایف نکسوس»:** پرامپت کامل و واقعی که مدیران می‌توانند فردا در محیط کار خودشان مستقیماً استفاده کنند (همراه با دکمه کپی).
+
+---
+
+### ماژول ۳ (۳۰ دقیقه): کارگاه کاربردی ۲ — «دستیار صوتی پاسخگویی تلفنی هوشمند (الگوی سامانه IVA همراه اول) و کاربرد آن در سی‌دلف»
+1. **کالبدشکافی غیرفنی دستیار صوتی ۲۴ ساعته (مشابه سامانه IVA همراه اول):**
+   - Clear 4-step visual strip showing how modern Voice AI differs completely from old press-1/press-2 IVR trees:
+     1. **شنیدن صدای تماس‌گیرنده (`ASR`):** تبدیل زنده گفتار محاوره‌ای فارسی به متن.
+     2. **درک قصد و استخراج شناسه (`NLU / LLM`):** تشخیص هدف تماس‌گیرنده (استعلام کانتینر، مجوز، سرویس ایاب‌وذهاب یا وضعیت اضطراری) و استخراج شماره کانتینر/کد ملی.
+     3. **استعلام لحظه‌ای از پایگاه دانش یا API سازمانی:** اتصال کنترل‌شده با همکاری IT به اسمارتک، پایگاه دانش اداری یا سامانه نکسوس.
+     4. **پاسخ با صدای طبیعی فارسی (`TTS`) یا ارجاع هوشمند به انسان:** پاسخ محترمانه در چند ثانیه، و **ارجاع فوری به کارشناس انسانی** در موارد حساس، ایمنی (HSED) یا شکایت.
+
+2. **۳ سناریوی واقعی و قابل اجرا در سی‌دلف (با همکاری واحد IT):**
+   Display 3 structured glass cards detailing:
+   1. **پاسخگوی هوشمند خدمات اسنادی، کشتیرانی و انبار CFS:** پاسخ ۲۴ ساعته به تماس‌های مکرر صاحبان کالا و ترخیص‌کاران درباره مدارک واردات/صادرات، ساعات پذیرش و استعلام وضعیت کانتینر از **اسمارتک**.
+   2. **راهنمای صوتی رانندگان، حفاظت و گیت هوشمند کانتینری:** کاهش چشمگیر تماس‌های تکراری با اتاق کنترل و حفاظت درباره مجوز تردد بندر شهید رجایی، مدارک ورود و نوبت‌دهی گیت هوشمند.
+   3. **میز پشتیبانی داخلی پرسنل (امور اداری، رفاهی و IT):** پاسخ به پرسش‌های پرتکرار کارکنان درباره مرخصی، برنامه سرویس ایاب‌وذهاب، امور بیمه‌ای یا ثبت تیکت اولیه در **نکسوس**.
+
+3. **شبیه‌ساز تعاملی زنده مکالمه تلفن هوشمند (`VoiceAISimulator.tsx`):**
+   - Realistic Call Center / Smart Telephony simulator UI featuring an animated CSS waveform indicator and **5 clickable real Seadulf caller scenarios**:
+     1. **ترخیص‌کار (اسمارتک / سایت یخچالی):** «سلام، کانتینر یخچالی من با شماره MSKU482910 کی ترخیص میشه و برقش وصله؟»
+     2. **راننده (گیت هوشمند / حفاظت):** «ببخشید برای گرفتن مجوز تردد راننده جدید به بندر شهید رجایی و نوبت گیت چه مدارکی لازمه؟»
+     3. **پرسنل شیفتی (اداری / رفاهی):** «سلام، سرویس ایاب‌وذهاب شیفت شب امشب از ایستگاه اصلی ساعت چند حرکت می‌کنه؟»
+     4. **صاحب کالا (انبار CFS / خدمات اسنادی):** «ساعت پذیرش تحویل کالای انبار CFS پنج‌شنبه‌ها تا کی هست و آیا قبض انبار آنلاین لازمه؟»
+     5. **تماس اضطراری ایمنی (HSED / خسارت — تست خط قرمز ارجاع به انسان):** «الو! الان توی محوطه یکی از کانتینرها هنگام جابه‌جایی آسیب دیده و نشتی جزئی داره، چیکار کنیم؟»
+   - Clicking any scenario animates the 5 transparent stages step-by-step:
+     - گام ۱: `[موج صوتی تماس‌گیرنده]` (انیمیشن موج صوتی + نمایش متن گفتار)
+     - گام ۲: `[متن تبدیل‌شده — ASR فارسی]`
+     - گام ۳: `[تشخیص قصد + استخراج شناسه]` (مثلاً Intent: `reefer_container_status` | Entity: `MSKU-482910` | Confidence: `98%`)
+     - گام ۴: `[استعلام زنده از سامانه مرتبط]` (نمایش نتیجه استعلام از اسمارتک / پایگاه دانش اداری / یا «فعال‌سازی پروتکل قرمز ایمنی» — در حالت `🔵 مسیر فنی` نمایش درخواست/پاسخ JSON واقعی API)
+     - گام ۵: `[پاسخ صوتی/متنی طبیعی دستیار]` + دکمه تعاملی **«ارجاع به کارشناس انسانی»** (و در سناریو ۵، نمایش خودکار بنر قرمز **«ارجاع فوری و خودکار به اتاق کنترل و افسر شیفت HSED در کمتر از ۲ ثانیه — بدون معطلی در ربات»**).
+
+---
+
+### ماژول ۴ (۳۰ دقیقه): بانک جامع ۱۰ پرامپت طلایی تمام واحدهای سی‌دلف + تایمر کارگاه + آزمون جلسه ۲
+1. **بانک کپی سریع ۱۰ پرامپت تخصصی و واقعی سی‌دلف (`SeadulfPromptBank.tsx`):**
+   - Top Toolbar:
+     - Instant Persian search box (جست‌وجو در عنوان، واحد یا نرم‌افزار).
+     - Unit filter dropdown (mapped from `seadulfOrg.ts`).
+     - Smart quick-filter toggle: **«پرامپت‌های پیشنهادی واحد من»** (automatically highlights/filters prompts relevant to the currently logged-in manager's `department_name`!).
+   - **ALL 10 Complete, Unabridged, Production-Grade Persian Prompts** (every single prompt must be written in full R-C-T-F format with explicit `[متن/داده ناشناس‌شده خود را اینجا بگذارید]` placeholders, anti-hallucination guard, target unit badges, related software badges from `seadulfOrg.ts`, expand/collapse toggle, and one-click «کپی پرامپت» button):
+     1. **امور قراردادها و حقوقی:** خلاصه‌سازی قراردادهای پیمانکاری/بندری، کشف بندهای پرریسک، تعهدات مالی، جرائم تأخیر و جدول سررسید الحاقیه‌ها (نرم‌افزار حقوقی / Word).
+     2. **کشتیرانی و خدمات اسنادی:** نگارش پاسخ حرفه‌ای دوزبانه (فارسی + انگلیسی تجاری-دریایی استاندارد) به ایمیل خطوط کشتیرانی درباره دموراژ، تأخیر یا مغایرت اسناد (Outlook / اسمارتک / سامانه‌های اداره بنادر).
+     3. **همه مدیران، معاونان و اتاق کنترل (نظام گزارش ۶ لایه):** ارزیابی، تجمیع و ترجمه عمودی گزارش عملکرد ماهانه کارمندان به گزارش اجرایی یک‌صفحه‌ای و ساختار ۵ اسلاید برای مدیرعامل و هیئت‌مدیره (Office / نکسوس).
+     4. **ایمنی، بهداشت و محیط زیست (HSED):** تحلیل گزارش حادثه یا شبه‌حادثه (Near-miss) در محوطه/اسکله، تحلیل ریشه‌ای و تدوین جدول اقدامات اصلاحی و پیشگیرانه (CAPA) آماده ثبت در نکسوس.
+     5. **خسارت کانتینر و امور عمومی/بیمه‌ای:** تحلیل گزارش بازدید بدنه کانتینر آسیب‌دیده، تفکیک مسئولیت خسارت و تهیه پیش‌نویس ساختاریافته پرونده ارسالی به شرکت بیمه (اسمارتک / Office).
+     6. **امور اداری، آموزش و روابط عمومی:** نگارش مکاتبه رسمی سازمانی با لحن سی‌دلف، ارزیابی عملکرد پیمانکاران خدماتی/سرویس ایاب‌وذهاب و خلاصه‌سازی گزارش اثربخشی دوره‌های آموزشی (اتوماسیون اداری / کسرا / سامانه کارگزینی).
+     7. **مالی، حسابداری و اموال/سفارشات:** تدوین دستورالعمل بررسی مغایرت بین خروجی اکسل «تدبیر» و صورت‌حساب مشتریان/اظهارنامه دارایی و تحلیل الگوی مصرف جایگاه سوخت (تدبیر / دارایی / سوخت — با تأکید بر تفکیک محاسبات دقیق از حدس LLM).
+     8. **فنی و ماشین‌آلات و سایت یخچالی:** تحلیل سوابق خرابی تجهیزات استخراج‌شده از «پارسه» برای شناسایی دستگاه‌های پرهزینه و تحلیل گزارش نوسان دمای سردخانه و کانتینرهای یخچالی (پارسه / اسمارتک).
+     9. **مهندسی عمران و تأسیسات:** بررسی گزارش پیشرفت پیمانکاران محوطه/سوله/تأسیسات، استخراج تأخیرات اجرایی و تدوین فهرست نکات کنترلی پیش از تأیید صورت‌وضعیت (اتوکد / Office).
+     10. **حفاظت، پایانه کانتینر خالی و انبار CFS:** دسته‌بندی و خلاصه‌سازی گزارش وقایع و تردد شیفت حفاظت (`Axxon-net`) و تحلیل ماندگاری کانتینرهای خالی و مغایرت موجودی انبار CFS (`Axxon-net` / اسمارتک).
+
+2. **تایمر شمارش معکوس کارگاه عملی کلاسی (`WorkshopTimerWidget.tsx`):**
+   - Sleek workshop timer card with circular SVG progress ring, large crisp Persian digits, quick preset pills (`۵ دقیقه` | `۱۰ دقیقه` | `۱۵ دقیقه` | `۲۰ دقیقه`), Start / Pause / Reset buttons, Mute/Unmute toggle, and a gentle pleasant completion chime synthesized purely via **Web Audio API** (zero external audio file dependencies) + visual flash when time reaches 00:00.
+   - Directly below Module 4's «مطالعه این ماژول را تکمیل کردم ✓» button, display a prominent CTA card **«آماده ارزیابی هستید؟ ورود به آزمون تعاملی جلسه دوم»** switching directly to the `آزمون جلسه` tab.
+</modules>
+
+<quiz_and_progression>
+Connect **Session 2's Interactive Quiz** inside the `آزمون جلسه` tab of Session 2 using the existing reusable `SessionQuizView.tsx` engine:
+
+1. **Pre-Seeded 8 Scenario-Based Seadulf Questions for Session 2 (`quiz_questions` where `session_number === 2`):**
+   Ensure `dataService` seeds these exact 8 high-quality Persian multiple-choice questions (4 options each, exact `correct_option_index`, and thorough Persian `explanation`) if Session 2 has no questions yet:
+   - **سوال ۱ (فرمول R-C-T-F):** سناریوی مدیر عملیاتی که می‌خواهد گزارش تأخیر کانتینرهای شیفت اسمارتک را برای معاون عملیات خلاصه کند — کدام پرامپت هر ۴ رکن R-C-T-F را به‌درستی رعایت کرده است؟
+   - **سوال ۲ (تکنیک Few-shot):** مدیر امور اداری می‌خواهد مکاتبات تولیدی دقیقاً منطبق با لحن و ساختار نامه‌های رسمی سی‌دلف باشد — بهترین تکنیک پرامپت‌نویسی چیست؟ (ارائه ۱ تا ۲ نمونه مکاتبه ناشناس‌شده به‌عنوان الگو / Few-shot).
+   - **سوال ۳ (تکنیک Multi-step):** مسئول امور قراردادها می‌خواهد یک قرارداد پیمانکاری ۴۰ صفحه‌ای را بررسی ریسک و جدول سررسید استخراج کند — چرا تقسیم درخواست به مراحل متوالی (Multi-step) دقت را به‌شدت بالا می‌برد؟
+   - **سوال ۴ (تبدیل ویس جلسه به صورت‌جلسه و نکسوس):** پس از پیاده‌سازی ویس جلسه هماهنگی عملیاتی و تولید خودکار صورت‌جلسه و لیست مصوبات، چه اقدام کنترلی پیش از ثبت در نکسوس و ابلاغ رسمی الزامی است؟ (بازبینی دقیق مسئولان، تاریخ‌ها و اعداد توسط انسان — Human-in-the-Loop — و حذف موارد محرمانه غیرمجاز).
+   - **سوال ۵ (منطق ۴ مرحله‌ای دستیار صوتی IVA):** تفاوت اصلی دستیار صوتی هوشمند (الگوی IVA همراه اول) با تلفن گویای سنتی چیست و ترتیب صحیح مراحل پردازش آن کدام است؟ (ASR ◀ تشخیص قصد و شناسه NLU/LLM ◀ استعلام از پایگاه دانش/API ◀ پاسخ صوتی طبیعی TTS).
+   - **سوال ۶ (خط قرمز ایمنی و ارجاع به انسان در دستیار صوتی):** در سناریوی پاسخگوی تلفنی هوشمند سی‌دلف، اگر راننده یا کارشناس با تلفن هوشمند تماس بگیرد و حادثه ایمنی یا نشتی کانتینر را گزارش دهد، رفتار صحیح سیستم چیست؟ (ارجاع فوری و خودکار به اپراتور انسانی اتاق کنترل و واحد HSED بدون معطلی در پاسخگویی خودکار).
+   - **سوال ۷ (محرمانگی و ناشناس‌سازی در بانک پرامپت‌ها):** هنگام استفاده از پرامپت بررسی ایمیل خطوط کشتیرانی یا تحلیل بندهای قرارداد در یک سرویس ابری عمومی، چه اقدامی پیش از جایگذاری متن در `[متن خود را اینجا بگذارید]` الزامی است؟ (ناشناس‌سازی سریع: حذف نام واقعی مشتریان/شرکت‌های طرف قرارداد، ارقام محرمانه و شناسه‌های حساس).
+   - **سوال ۸ (گارد ضدتوهم در پرامپت گزارش‌دهی ۶ لایه):** برای جلوگیری از اینکه مدل زبانی هنگام جمع‌بندی گزارش عملکرد کارمندان برای مدیرعامل یا تحلیل پرونده خسارت کانتینر، عدد یا علت ساختگی تولید کند، کدام دستورالعمل باید داخل پرامپت گنجانده شود؟ (الزام صریح به عدم حدس‌زنی، درج عبارت «اطلاعات در متن مبدأ موجود نیست» و ارجاع دقیق به گزارش مبدأ).
+
+2. **Quiz Experience, Persistence & Completion Feedback:**
+   - Gate check: Locked until all 4 modules of Session 2 (`s2_m1`..`s2_m4`) are completed OR `app_settings.unlock_all_published_sessions === true`.
+   - Grading out of 100 against `app_settings.quiz_pass_threshold` (default `70`), immediate persistence via `dataService.submitQuizAttempt(...)`, full Persian **پاسخنامه تشریحی** for all 8 questions, retry support if `< 70%`, and attempt history table.
+   - Upon passing Session 2 Quiz (`passed === true`), mark Session 2 as completed (`✅`), immediately update Dashboard KPIs (progress `۲ از ۸ جلسه`, average score), and show an emerald congratulatory banner with buttons for «بازگشت به نقشه راه دوره» and «مشاهده کارنامه من».
+</quiz_and_progression>
+
+<build_and_deploy_safety>
+- Do NOT modify or remove `public/_redirects`, `vercel.json`, `.github/workflows/keep-alive.yml`, or `supabase_schema.sql`.
+- Do NOT break or alter Session 1 components, routes, or Session 1 seeded quiz questions.
+- Ensure every new component under `src/components/session2/` has strict TypeScript types matching `src/types` and `src/services/dataService.ts`, and verify zero TypeScript or bundling errors for `npm run build`.
+</build_and_deploy_safety>
+
+<recap>
+Verify before finishing:
+1. All Prompt 1 & Prompt 2 features (3 logos, 30 managers + instructor login, Supabase/local persistence, deployment files, complete Session 1 with all 4 modules and 8-question quiz) remain 100% intact with zero regressions.
+2. Session 2 contains all 4 full, unabridged interactive modules: R-C-T-F + Few-shot/Multi-step + 2-scenario Weak-vs-Pro comparison + live Interactive Prompt Builder; 4-step Audio-to-Minutes workflow + editable 2-preset live Meeting Minutes & Nexus Tasks Demo + Master Prompt; IVA Voice AI 4-stage explainer + 3 Seadulf scenarios + 5-scenario animated Voice AI Call Simulator (including HSED emergency human escalation); and the filterable/searchable Quick-Copy Bank of all 10 full-length Seadulf department prompts + Web Audio API Workshop Countdown Timer.
+3. Both `🟢 مسیر مدیریتی` (with interactive glossary tooltips) and `🔵 مسیر فنی و پیشرفته` (with IT architecture panels, JSON Schema & Voice AI pipeline details) switch smoothly across all 4 modules.
+4. All copy buttons work reliably with `copyToClipboard` fallback and instant «کپی شد ✓» feedback.
+5. All 8 scenario-based Session 2 quiz questions work end-to-end with detailed Persian answer key, database persistence, retry support, and live KPI/Roadmap updates.
+6. Zero TypeScript errors, zero English UI leftovers, and clean `npm run build` readiness for GitHub Push -> Cloudflare Pages auto-deploy.
+</recap>

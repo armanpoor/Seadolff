@@ -1,0 +1,236 @@
+<role>
+You are continuing as the Principal Full-Stack Engineer (React, TypeScript, Tailwind CSS, Vite, Supabase), Senior UI/UX Designer, and Instructional Designer for the Seadulf Executive AI LMS platform inside Google AI Studio Build Mode.
+</role>
+
+<critical_constraints>
+1. ZERO-REGRESSION & ZERO-SUMMARIZATION RULE: This is **Prompt 2 of 5**. Do NOT delete, simplify, overwrite, or break ANY file, component, route, database table, or feature built in Prompt 1 or the deployment setup — specifically preserve:
+   - The 3-logo corporate branding (`BrandLogos` component: سی‌دلف به‌عنوان کارفرما، آکادمی مهارتی اپسیلون به‌عنوان برگزارکننده و مدرس، پارک علم و فناوری هرمزگان به‌عنوان حامی برگزاری دوره).
+   - Username/password authentication (no OTP, no email verification, 30 pre-seeded manager accounts + `admin` instructor account).
+   - `src/services/dataService.ts`, `src/lib/supabase.ts`, `supabase_schema.sql`, `src/data/seadulfOrg.ts`, `useSessionTimeTracker`, and `copyToClipboard`.
+   - Deployment & CI/CD files: `public/_redirects`, `vercel.json`, and `.github/workflows/keep-alive.yml`.
+   - The 8-session Course Roadmap, Dashboard KPI cards, Announcements banner, and Session 2–8 structures.
+2. SINGLE SOURCE OF TRUTH: Import all 23 official organizational units and all 14 real Seadulf software systems directly from `src/data/seadulfOrg.ts`. Persist all user progress, recorded bottlenecks, quiz questions, and quiz attempts strictly through `src/services/dataService.ts` so every interaction works identically in BOTH live **Supabase** mode and Local Preview fallback mode.
+3. FULL DEPTH & ZERO PLACEHOLDERS: Implement 100% of Session 1's educational text, interactive simulators, widgets, dual-level (Managerial/Technical) layers, and all 8 scenario-based quiz questions with complete Persian explanations. Never truncate copy, never summarize modules into stubs, and never leave English UI labels or Lorem Ipsum anywhere.
+4. PURE VITE + REACT FRONTEND FOR CLOUDFLARE PAGES: Keep the app 100% compatible with static Vite bundling (`npm run build` -> `dist`) and `VITE_SUPABASE_*` environment variables. Do NOT introduce a custom Node.js backend dependency or CDN `<script>` hacks; keep all npm packages strictly in `package.json` and guarantee zero TypeScript or runtime errors.
+5. STRICT RTL & DESIGN CONSISTENCY: Maintain `dir="rtl"`, Vazirmatn typography, Dark Slate (`#0B1120`) Glassmorphism surfaces, Seadulf maritime cyan/sky accents (`#38BDF8`, `#22D3EE`, `#0EA5E9`), emerald success (`#10B981`), amber security warnings (`#F59E0B`), and rose alerts (`#EF4444`). Everything must be fully responsive on workshop laptops, tablets, and mobile phones.
+</critical_constraints>
+
+<session_1_architecture>
+Build the complete, deeply interactive **Session 1** inside the existing Session 1 Workspace (`محتوای تعاملی جلسه` and `آزمون جلسه` tabs, while keeping the `فایل‌ها و منابع`, `تکلیف عملی`, and `پرسش و پاسخ` tabs cleanly intact for Prompt 4):
+
+1. **Session 1 Header & Progress Strip:**
+   - Exact Title: «جلسه اول: چشم‌انداز نهایی در نکسوس، ذهنیت همکار هوشمند، نقشه سامانه‌های سی‌دلف و قواعد طلایی کار بدون خطا»
+   - Duration badge: «۱۲۰ دقیقه کارگاهی — ۱۰۰٪ عملیاتی»
+   - Unified credit subtitle: «آکادمی مهارتی اپسیلون — با تدریس مهندس حسین آرمان‌پور | ویژه مدیران شرکت خدمات دریایی و بندری سی‌دلف»
+   - Live Session Progress Bar: Shows «X از ۴ ماژول تکمیل‌شده (Y٪)» driven by `module_progress` from `dataService`.
+   - Quick Module Jump Navigation (sticky pill bar on desktop / scrollable strip on mobile): ماژول ۱ (۲۰ دقیقه) | ماژول ۲ (۳۰ دقیقه) | ماژول ۳ (۳۵ دقیقه) | ماژول ۴ و آزمون (۳۵ دقیقه).
+   - Keep `useSessionTimeTracker` active while viewing Session 1 so `session_time_logs` and `users.total_study_seconds` continue updating cleanly.
+
+2. **Dual-Level Guidance Switch (Fully Functional Across ALL 4 Modules):**
+   Mount a prominent, sticky toggle at the top of Session 1 content:
+   - `🟢 مسیر مدیریتی (غیرفنی و سریع)` (default):
+     - Clear, jargon-free executive Persian explanations, concrete Seadulf decision-making examples, and an interactive **Glossary Tooltip component (`GlossaryTerm`)** on key technical terms throughout the text (`LLM`، `Token`، `Context Window`، `Hallucination`، `API`، `Webhook`، `Human-in-the-Loop`، `RBAC`، `Audit Trail`، `PoC`). Hovering (desktop) or tapping (mobile) any highlighted term displays a crisp Persian plain-language definition card.
+   - `🔵 مسیر فنی و پیشرفته (مناسب مدیر IT و مدیران فنی)`:
+     - Retains all core content AND reveals dedicated cyan-bordered **«دیدگاه معماری و فنی (ویژه واحد IT و مدیران فنی)»** panels inside every module covering:
+       - Module 1: JSON/Webhook payload structure for Nexus integration, REST/Webhook auth, and Prototype-vs-Production separation.
+       - Module 2: Deterministic spreadsheet parsing (e.g., SheetJS/Python XLSX parser) strictly decoupled from LLM narrative synthesis, tokenization mechanics for Persian UTF-8/BPE, and Lost-in-the-Middle context degradation.
+       - Module 3: Network segmentation between air-gapped/offline systems (`تدبیر`، `پارسه`، `Axxon-net`) and web systems (`نکسوس`، `اسمارتک`، `کسرا`), safe File-Drop/ETL patterns, RBAC enforcement, Audit Trail logging schema, and zero-training cloud API data retention policies.
+       - Module 4: Criteria for prioritizing PoC candidates (data repeatability, API availability vs. Excel export cleanliness, measurable ROI).
+
+3. **Module Completion Persistence & Progression Gate:**
+   - At the bottom of each of the 4 modules (`s1_m1`, `s1_m2`, `s1_m3`, `s1_m4`), render a full-width action button: «مطالعه این ماژول را تکمیل کردم ✓» (toggles to emerald state «تکمیل شده ✓» and persists immediately to `module_progress` via `dataService`).
+   - **Exam Gate:** Once all 4 modules are marked completed (OR if `app_settings.unlock_all_published_sessions === true`), unlock the «شرکت در آزمون جلسه ۱» button and tab with an emerald glow. If modules remain incomplete and global unlock is off, show a clear amber notice listing the remaining module(s) with quick scroll-to buttons.
+</session_1_architecture>
+
+<modules>
+Implement all 4 modules in full, rich, interactive detail inside modular components (`src/components/session1/`):
+
+### ماژول ۱ (شوک مثبت — ۲۰ دقیقه): «در پایان جلسه هشتم چه چیزی روی میز کار شما در نکسوس خواهد بود؟»
+- **Purpose:** Create an immediate "aha!" moment in the first 20 minutes by letting executives see and interact with the exact end-state tool they will have on their own **نکسوس (Nexus)** workspace by Session 8.
+- **Interactive Component: `NexusMiniAppSimulator.tsx`**
+  - Visual framing: Render a realistic simulated browser/app window mimicking an embedded personal mini-app tab inside **پلتفرم امن سازمانی نکسوس سی‌دلف** (top Nexus bar with «نکسوس سی‌دلف | میز کار هوشمند اختصاصی من», security lock badge «محیط امن داخلی — بدون پیام‌رسان عمومی», and active unit pill).
+  - **4 Real Seadulf Scenario Selector Cards** (clickable tabs/cards):
+    1. **مدیر مالی و حسابداری — گزارش روزانه «تدبیر» و پایش مالیاتی:**
+       - Input preview badge: «خروجی اکسل روزانه تدبیر (۴۸۲ ردیف سند) + جدول صورت‌حساب‌ها»
+       - Before vs. After KPI: «فرآیند دستی قبلی: ۶۰ دقیقه ◀ پردازش هوشمند: ۵ ثانیه (صرفه‌جویی ۹۹٪ زمان)»
+       - Generated structured output:
+         - 3 KPI cards (موجودی نقدینگی روز، مطالبات سررسیدگذشته، تعداد مغایرت کشف‌شده: ۳ مورد)
+         - Structured Discrepancy Table with exact Audit Trail source references (شماره سند تدبیر، شرح مغایرت، مبلغ اختلاف، ردیف فایل مبدأ، وضعیت پیشنهادی)
+         - Ready-to-review executive draft report addressed to «معاونت مالی و منابع انسانی» with a one-click copy button.
+    2. **عملیات، اتاق کنترل، سایت یخچالی و کانتینر خالی — گزارش شیفت «اسمارتک»:**
+       - Input preview badge: «خروجی شیفت سامانه اسمارتک (SMARTEC) + لاگ دمای سایت یخچالی»
+       - Before vs. After KPI: «فرآیند دستی قبلی: ۴۵ دقیقه ◀ پردازش هوشمند: ۴ ثانیه»
+       - Generated structured output:
+         - 3 KPI cards (تعداد کل ورود/خروج کانتینر پر و خالی، میانگین زمان توقف و صف گیت هوشمند، وضعیت کانتینرهای یخچالی فعال)
+         - Bottleneck alerts identifying yard/depot congestion blocks + a high-priority red/amber **«هشدار فوری نوسان دما در سایت یخچالی»** table for 2 specific synthetic container IDs (e.g., `MSKU-482910-4`, `CMAU-771204-9`) with current vs. target temperature and required immediate field check.
+         - Shift handover summary ready for «معاونت عملیات و اتاق کنترل».
+    3. **امور اداری، آموزش و سرپرستان — نظام گزارش‌دهی ۶ لایه و سامانه «کسرا»:**
+       - Input preview badge: «گزارش هفتگی ۷ کارشناس واحد + خروجی اکسل تردد سامانه کسرا»
+       - Before vs. After KPI: «فرآیند دستی قبلی: ۹۰ دقیقه ◀ پردازش هوشمند: ۶ ثانیه»
+       - Generated structured output:
+         - 3 KPI cards (نرخ تکمیل گزارش‌های کارشناسی، مجموع اضافه‌کاری و تأخیر ماهانه، مجوزهای تردد بندر در آستانه انقضا: ۳ مورد)
+         - Structured summary table aggregating key weekly achievements, attendance/overtime anomalies by unit, and Port of Shahid Rajaee entry-permit renewal alerts.
+         - Concise one-page executive brief formatted for «مدیرعامل».
+    4. **ایمنی (HSED) و فنی/ماشین‌آلات — چک‌لیست ایمنی و سوابق تعمیرات «پارسه»:**
+       - Input preview badge: «چک‌لیست بازرسی روزانه HSED (اسکله، محوطه، گیت) + خروجی درخواست کار پارسه»
+       - Before vs. After KPI: «فرآیند دستی قبلی: ۵۰ دقیقه ◀ پردازش هوشمند: ۵ ثانیه»
+       - Generated structured output:
+         - 3 KPI cards (موارد عدم انطباق و شبه‌حادثه Near-miss ثبت‌شده، تجهیزات پرتکرار در خرابی پارسه: ۲ دستگاه، اقدامات اصلاحی CAPA باز)
+         - Structured CAPA Action Table (کد عدم انطباق/خرابی، سطح ریسک، تجهیزات/محل مرتبط مثلاً ریچ‌استکر یا ژنراتور سایت یخچالی، واحد مسئول اقدام، مهلت پیشنهادی)
+         - Pre-formatted «وظایف آماده ثبت در ماژول وظایف نکسوس».
+  - **Execution Animation & Human-in-the-Loop Interaction:**
+    - Clicking **«اجرای خودکار گردش کار»** runs a crisp, realistic 4-stage animated pipeline (approx. 1.8s total so it feels vivid on a classroom projector without dragging):
+      1. «خوانش ساختاریافته داده (پارسر دقیق بدون خطا)»
+      2. «مغایرت‌گیری، محاسبه شاخص‌ها و ردیابی سند مبدأ»
+      3. «تحلیل مدیریتی و نگارش پیش‌نویس استاندارد»
+      4. «توقف در دروازه تأیید انسانی (Human-in-the-Loop)»
+    - Inside the completed output, include an interactive **«تأیید انسانی و ثبت در کارتابل نکسوس (شبیه‌سازی)»** button that stamps the report with «تأییدشده توسط [نام کاربر فعلی] در تاریخ و ساعت فعلی — ثبت در Audit Trail» + a working **«کپی متن گزارش»** button using `copyToClipboard`.
+    - In `🔵 مسیر فنی` mode, also render a collapsible **«مشاهده خروجی JSON و ساختار Webhook اتصال به نکسوس»** code block tailored to the selected scenario.
+- **Highlighted Key Message Banner directly below the simulator:**
+  > «شما قرار نیست برنامه‌نویس شوید؛ کافی است نیاز واحد خود را شفاف تعریف کنید تا هوش مصنوعی کدنویسی آن را انجام دهد و با تأیید واحد IT به میز کار اختصاصی شما در نکسوس اضافه شود.»
+
+---
+
+### ماژول ۲ (۳۰ دقیقه): ذهنیت همکار هوشمند، نظام گزارش‌دهی ۶ لایه، اکوسیستم AI و قواعد فنی پیشگیری از خطا
+Build 5 rich, cleanly separated visual blocks inside Module 2:
+1. **ذهنیت همکار هوشمند در برابر استفاده تفننی + مدیریت تغییر (رفع اضطراب شغلی):**
+   - Two-column comparison cards:
+     - «نرم‌افزارهای سنتی قانون‌محور (تدبیر، اسمارتک، کسرا، پارسه)» (قواعد ثابت، ثبت و نگهداری تراکنش، ناتوان در فهم متن آزاد یا تصمیم‌سازی میان چند فایل ناهمسان) **در برابر** «مدل‌های زبانی مولد — LLM» (درک زبان فارسی و انگلیسی، خلاصه‌سازی، کشف الگو، تحلیل متنی و تبدیل یادداشت خام به ساختار استاندارد).
+     - «استفاده تفننی از چت‌بات» (پرسیدن یک سوال تک‌خطی و بی‌زمینه) **در برابر** «ذهنیت همکار هوشمند سازمانی» (تعریف ورودی شفاف، استانداردسازی قالب، اتصال به فرآیند واقعی واحد و تأیید انسانی).
+   - **کارت مدیریت تغییر و اطمینان‌بخشی سازمانی:** تأکید شفاف که هوش مصنوعی ابزار حذف کارهای فرسایشی، تایپ، پاک‌سازی اکسل و مغایرت‌گیری تکراری است؛ **هرگز جایگزین نیروی انسانی یا ابزار مچ‌گیری نیست** و مسئولیت نهایی هر تصمیم و گزارش همیشه انسانی باقی می‌ماند.
+2. **نمودار تعاملی «نظام گزارش‌دهی هوشمند ۶ لایه سی‌دلف» (`SixLayerReportingDiagram.tsx`):**
+   - Interactive 6-level vertical/horizontal ladder representing Seadulf's core reporting architecture from the approved proposal:
+     - **لایه ۱: کارشناس / اپراتور** — ورودی: ثبت فعالیت روزانه، فرم‌ها و فایل Excel/PDF | نقش AI: پاک‌سازی داده، کشف خانه‌های ناقص و استانداردسازی یادداشت | کنترل انسانی و خروجی: بررسی کارشناس ◀ گزارش روزانه مستند.
+     - **لایه ۲: سرپرست / مسئول شیفت** — ورودی: فایل‌ها و گزارش‌های کارشناسان زیرمجموعه | نقش AI: تجمیع خودکار فایل‌های تیم، استخراج مغایرت‌ها و موارد تکرارشونده | کنترل انسانی و خروجی: اصلاح و تأیید سرپرست ◀ گزارش تجمیعی شیفت / هفتگی.
+     - **لایه ۳: رئیس اداره** — ورودی: گزارش‌های تأییدشده سرپرستان و شیفت‌ها | نقش AI: مقایسه عملکرد تیم‌ها، ردیابی اقدامات اصلاحی باز/بسته (CAPA) و کشف گلوگاه‌ها | کنترل انسانی و خروجی: تحلیل و امضای رئیس اداره ◀ گزارش تحلیلی اداره.
+     - **لایه ۴: مدیر واحد** — ورودی: گزارش تحلیلی ادارات زیرمجموعه و شاخص‌های ماهانه | نقش AI: محاسبه KPI واحد، مقایسه با اهداف مصوب و تحلیل ریشه‌ای انحرافات | کنترل انسانی و خروجی: تأیید و تصمیم‌گیری مدیر ◀ گزارش ماهانه مدیریتی.
+     - **لایه ۵: مدیرعامل** — ورودی: گزارش‌های تجمیعی واحدهای عملیاتی و ستادی | نقش AI: کشف گلوگاه‌های بین‌واحدی، نمایش روند شاخص‌های کلان و پیگیری مصوبات | کنترل انسانی و خروجی: ابلاغ اقدامات اصلاحی ◀ گزارش جامع عملکرد شرکت.
+     - **لایه ۶: هیئت‌مدیره** — ورودی: خروجی کلان و شاخص‌های راهبردی دوره | نقش AI: تولید داشبورد راهبردی، تحلیل روندهای بلندمدت و هشدار انحراف از اهداف | کنترل انسانی و خروجی: نظارت عالی و سیاست‌گذاری ◀ داشبورد و گزارش راهبردی.
+   - Clicking any layer highlights it and displays a detailed glass card with its 3 columns plus a concrete Seadulf example.
+3. **نقشه ۶ لایه‌ای اکوسیستم هوش مصنوعی (تمثیل ترمینال کانتینری هوشمند):**
+   - 6 interactive numbered cards explaining the AI stack in clear executive language with maritime terminal metaphors:
+     1. **موتور مدل (LLM):** مغز پردازشگر (مانند موتور اصلی جرثقیل و تجهیزات).
+     2. **سرویس‌دهنده / روتر:** زیرساخت دسترسی پایدار و امن (مانند شبکه برق و دسترسی پایدار پایانه).
+     3. **چت‌بات:** رابط گفتگوی مستقیم مانند Gemini و ChatGPT (مانند اتاق اپراتور برای فرمان مستقیم).
+     4. **ایجنت (Agent):** همکار هدفمند با دستورالعمل ثابت و ابزار (مانند سرشیفتی که چند مرحله کار را پیگیری می‌کند).
+     5. **اتوماسیون (n8n / Webhook):** خط انتقال داده بین سامانه‌ها (مانند نوار نقاله و سیستم گیت هوشمند).
+     6. **محیط کار نهایی (نکسوس):** میز کار یکپارچه مدیر که خروجی نهایی در آن نمایش و تأیید می‌شود.
+4. **ابزارک زنده «شمارنده توکن فارسی و انگلیسی و شبیه‌ساز حافظه گفتگو» (`LiveTokenCounterWidget.tsx`):**
+   - Interactive textarea where managers can type or paste any Persian/English text, PLUS 3 quick-load Seadulf preset buttons:
+     - «نمونه ۱: مکاتبه کوتاه اداری»
+     - «نمونه ۲: گزارش شیفت عملیات کانتینری»
+     - «نمونه ۳: ایمیل دوزبانه کشتیرانی (فارسی/انگلیسی)»
+   - Real-time computed display:
+     - تعداد کاراکتر، تعداد کلمه، تفکیک کاراکترهای فارسی و انگلیسی
+     - **تخمین واقع‌بینانه توکن (Token):** use realistic tokenization heuristics showing clearly why Persian text consumes roughly ~1.8–2.4× more tokens per word than equivalent English text (and display a visual comparison bar: «مصرف توکن فارسی در برابر معادل انگلیسی»).
+     - **شبیه‌ساز پنجره حافظه (Context Window):** allow switching between sample context sizes (`8K`، `32K`، `128K`) with an animated fill meter and practical executive warning banner explaining why pasting huge raw files without chunking causes accuracy drop, missed rows, and hallucinations (`توهم مدل`).
+5. **باکس هشدار طلایی «اصل فنی تفکیک محاسبات دقیق از تحلیل متنی LLM»:**
+   - Visually striking amber/emerald architecture strip explaining the #1 anti-hallucination rule from the approved proposal:
+     - `فایل Excel (تدبیر / اسمارتک / کسرا)` ➔ `پارسر کدنویسی قطعی (محاسبه ریاضی ۱۰۰٪ دقیق، جمع، مغایرت و ردیف مبدأ)` ➔ `داده ساختاریافته تمیز` ➔ `مدل زبانی (تحلیل کیفی، کشف روند و نگارش گزارش مدیریتی)` ➔ `تأیید انسانی`.
+   - Core message: «محاسبات دقیق مالی، حسابداری و جدولی Excel هرگز نباید به حدس مدل زبانی سپرده شود؛ اپلیکیشن ابتدا اعداد را با کد دقیق پردازش می‌کند و سپس مدل زبانی تحلیل و نگارش گزارش را انجام می‌دهد.»
+
+---
+
+### ماژول ۳ (۳۵ دقیقه): نقشه کامل نرم‌افزارهای واقعی سی‌دلف (آنلاین در برابر آفلاین) + خطوط قرمز و اصول هشت‌گانه حکمرانی داده
+1. **نقشه بصری، تعاملی و فیلترپذیر ۱۴ نرم‌افزار واقعی سی‌دلف (`SeadulfSoftwareMap.tsx`):**
+   - Pull all 14 software entries directly from `src/data/seadulfOrg.ts` (never hardcode a conflicting subset).
+   - Provide top controls:
+     - Category filter pills: «همه سامانه‌ها (۱۴)» | «سامانه‌های تحت وب و قابل یکپارچه‌سازی (۷)» | «سامانه‌های داخلی، آفلاین و تخصصی (۷)»
+     - Department dropdown filter (all 23 official units from `seadulfOrg.ts`) so any manager can immediately filter to see ONLY their own unit's software stack!
+     - Instant Persian search input.
+   - Display in **two clearly distinguished columns/sections**:
+     - **ستون ۱ (تم فیروزه‌ای/آسمانی) — سامانه‌های تحت وب و قابل یکپارچه‌سازی (با همکاری واحد IT از طریق API / Webhook / ربات):**
+       1. نکسوس (Nexus — وب و موبایل؛ تنها بستر رسمی و مجاز ارتباطات، گروه‌ها، وظایف و تبادل فایل تمام واحدها)
+       2. اسمارتک (SMARTEC — عملیات ترمینال کانتینری، اتاق کنترل، کانتینر خالی، سایت یخچالی، انبار CFS، خدمات اسنادی، کشتیرانی، خسارت)
+       3. سامانه حضور و غیاب کسرا (تحت وب — اداری و تمام سرپرستان)
+       4. اتوماسیون اداری و Outlook (مکاتبات رسمی و ایمیل‌های کشتیرانی/سازمانی)
+       5. سامانه‌های تحت وب اداره بنادر (خدمات اسنادی، اداری، کشتیرانی)
+       6. وب‌سایت‌های دارایی و مالیاتی (مالی، حسابداری، اموال و سفارشات)
+       7. وب‌سایت‌های سوخت و مجوزها (امور عمومی، اداری، جایگاه سوخت و اموال)
+     - **ستون ۲ (تم کهربایی/امنیتی) — سامانه‌های داخلی، ویندوزی، آفلاین یا تخصصی (الگوی هوشمندسازی امن: بارگذاری فایل خروجی Excel/PDF ناشناس‌شده در اپلیکیشن اختصاصی بدون باز کردن مستقیم دیتابیس داخلی به اینترنت):**
+       8. تدبیر (مالی، حسابداری، اموال و سفارشات، انبار قطعات — بدون اینترنت)
+       9. پارسه (نگهداری و تعمیرات فنی و ماشین‌آلات — بدون اینترنت)
+       10. Axxon-net (مانیتورینگ حفاظتی و دوربین‌های محوطه — بدون اینترنت)
+       11. سامانه کارگزینی (امور اداری و پرسنلی)
+       12. نرم‌افزار حقوقی (امور قراردادها و پیگیری دعاوی)
+       13. اتوکد (AutoCAD — مهندسی عمران و تأسیسات)
+       14. مجموعه Microsoft Office (Excel / Word / PowerPoint — تمامی واحدها)
+   - Clicking any software card expands/opens a rich detail inspector showing: نام سامانه، وضعیت اتصال (آنلاین/آفلاین)، واحدهای استفاده‌کننده دقیق، الگوی مجاز هوشمندسازی در سی‌دلف، یک سناریوی کاربردی عملی، و در حالت `🔵 مسیر فنی`: الگوی معماری IT (نحوه تبادل امن داده، API/Webhook در برابر بارگذاری فایل خروجی کنترل‌شده).
+2. **تابلوی خطوط قرمز امنیت اطلاعات و اصول هشت‌گانه حکمرانی داده در سی‌دلف (`SecurityGovernanceBoard.tsx`):**
+   - Prominent Red/Amber Top Banner: **«خط قرمز شماره ۱ سی‌دلف: ممنوعیت مطلق پیام‌رسان‌های عمومی (حتی پیام‌رسان‌های داخلی)»** — توضیح شفاف که تمام گروه‌ها، مکاتبات تیمی، وظایف و اشتراک فایل در شرکت صرفاً باید روی بستر امن **نکسوس (Nexus)** انجام شود.
+   - Grid of **8 numbered Governance Cards** (styled with `#F59E0B` security accents and clear icons):
+     1. **تفکیک داده تمرینی از داده واقعی و ناشناس‌سازی سریع:** حذف نام مشتریان، شماره‌های حساس، کد ملی و ارقام محرمانه پیش از هر تست یا تمرین.
+     2. **منع ورود اسناد محرمانه به ابزارهای عمومی و اکانت‌های اشتراکی:** بارگذاری اسناد مالی، قراردادی، پرسنلی و کشتیرانی بدون تأیید IT اکیداً ممنوع است.
+     3. **تفکیک محیط نمونه‌سازی (`Prototype`) از محیط عملیاتی:** اپلیکیشن‌های ساخته‌شده در Google AI Studio نمونه اولیه هستند؛ استقرار عملیاتی منوط به بررسی امنیتی و مدیریت کلید API توسط تیم IT است.
+     4. **کنترل دسترسی مبتنی بر نقش (`RBAC`):** هر مدیر و واحد صرفاً به داده‌ها و گزارش‌های سطح مسئولیت خود دسترسی دارد.
+     5. **الزام تأیید انسانی (`Human-in-the-Loop`):** هیچ گزارش رسمی، تصمیم ایمنی (HSED) یا سند مالی بدون بازبینی و تأیید مسئول انسانی نهایی و ارسال نمی‌شود.
+     6. **ردیابی‌پذیری ۱۰۰٪ و ثبت تاریخچه (`Audit Trail`):** هر عدد و مغایرت باید به ردیف و سند مبدأ قابل ردیابی باشد و تاریخچه تأییدها ثبت گردد.
+     7. **سیاست نگهداری داده سرویس‌های ابری:** استفاده صرفاً از سرویس‌های دارای سیاست عدم آموزش مدل روی داده‌های سازمانی با تأیید واحد IT.
+     8. **آزمون امنیتی و پایداری پیش از استقرار پایلوت (`PoC`):** اجرای تست‌های فنی، کنترل خطا و امنیت با حضور تیم IT پیش از بهره‌برداری واقعی.
+
+---
+
+### ماژول ۴ (۳۵ دقیقه): تمرین کلاسی «ثبت اولین گلوگاه تکراری واحد من» + آزمون تعاملی جلسه اول
+1. **ابزارک تعاملی «ثبت اولین گلوگاه تکراری واحد من» (`BottleneckRecorderWidget.tsx`):**
+   - Fully connected to `dataService` (`bottlenecks` table) so every entry saved by a manager immediately persists to Supabase (or Local Preview) and becomes visible in the Instructor Dashboard (Prompt 4).
+   - **Quick-Idea Chips (3 one-click starter templates):**
+     - «مغایرت‌گیری روزانه اکسل تدبیر»
+     - «تجمیع گزارش شیفت اسمارتک و سایت یخچالی»
+     - «تحلیل اضافه‌کاری کسرا و گزارش هفتگی کارمندان»
+   - **Form Inputs:**
+     - عنوان کار یا گزارش تکراری (`task_name` — required)
+     - واحد سازمانی (`department_name` — defaults to the logged-in user's department, selectable from all 23 official units in `seadulfOrg.ts`)
+     - نرم‌افزار درگیر (`software_used` — selectable from all 14 real software systems in `seadulfOrg.ts`)
+     - تناوب انجام (`frequency`: روزانه / هفتگی / ماهانه)
+     - زمان فعلی هر بار انجام به دقیقه (`minutes_per_occurrence`: interactive slider + numeric input, 5 to 480 min)
+     - توضیح کوتاه خروجی مورد انتظار (`description` — optional)
+   - **Live Annual Time-Savings Card:**
+     - Real-time formula (transparently displayed):
+       - روزانه: `minutes * 250 / 60` ساعت در سال
+       - هفتگی: `minutes * 50 / 60` ساعت در سال
+       - ماهانه: `minutes * 12 / 60` ساعت در سال
+     - Show BOTH «کل زمان فعلی در سال (ساعت)» AND «برآورد صرفه‌جویی سالانه با هوشمندسازی ۷۰٪ (ساعت و معادل روز کاری ۸ ساعته)» and store `annual_hours_saved`.
+   - **Saved Bottlenecks List for Current User:** Render all bottlenecks recorded by the logged-in manager right below the form with **ویرایش** and **حذف** actions (persisted via `dataService`) and Persian toast notifications.
+   - At the bottom of Module 4, after the «مطالعه این ماژول را تکمیل کردم ✓» button, display a prominent CTA card **«آماده ارزیابی هستید؟ ورود به آزمون تعاملی جلسه اول»** that switches directly to the `آزمون جلسه` tab.
+</modules>
+
+<quiz_and_progression>
+Implement the complete **Session 1 Interactive Quiz** inside the `آزمون جلسه` tab of Session 1 (`SessionQuizView.tsx` — built generically so Session 2 in Prompt 3 and Instructor Quiz Builder in Prompt 4 reuse the exact same engine):
+
+1. **Pre-Seeded 8 Scenario-Based Seadulf Questions for Session 1 (`quiz_questions` where `session_number === 1`):**
+   Ensure `dataService` seeds these exact 8 high-quality Persian multiple-choice questions (4 options each, exact `correct_option_index`, and rich Persian `explanation`) if Session 1 has no questions yet:
+   - **سوال ۱ (هدف دوره و استقرار در نکسوس):** درباره هدف نهایی ۸ جلسه دوره برای مدیران سی‌دلف و نحوه افزودن اپلیکیشن اختصاصی هر واحد به میز کار «نکسوس» با همکاری واحد IT (بدون نیاز به برنامه‌نویس شدن مدیر).
+   - **سوال ۲ (تفاوت نرم‌افزار سنتی و LLM):** سناریوی مقایسه کارکرد «تدبیر/اسمارتک» با «مدل زبانی مولد (LLM)» در تحلیل گزارش‌های متنی پراکنده و کشف الگو.
+   - **سوال ۳ (توکن و Context Window):** سناریوی کپی کردن یک گزارش ۲۰۰ صفحه‌ای عملیاتی/قراردادی یک‌جا داخل چت‌بات و دلیل افت دقت یا جا افتادن ردیف‌های میانی (محدودیت Context Window و نرخ بیشتر توکن در فارسی).
+   - **سوال ۴ (اصل تفکیک محاسبات Excel از LLM):** سناریوی مدیر مالی که می‌خواهد مغایرت ۵۰۰ ردیف فاکتور خروجی «تدبیر» را دربیاورد — چرا نباید محاسبات ریاضی را به حدس مستقیم مدل زبانی سپرد و الگوی صحیح چیست؟ (پارسر کدنویسی دقیق برای محاسبات + مدل زبانی برای تحلیل و نگارش).
+   - **سوال ۵ (تفکیک سامانه‌های آنلاین و آفلاین سی‌دلف):** سناریوی هوشمندسازی گزارش‌های «تدبیر» یا «پارسه» (آفلاین و بدون اینترنت) در مقایسه با «اسمارتک» و «کسرا» (تحت وب) — الگوی امن برای سامانه‌های آفلاین چیست؟ (بارگذاری فایل خروجی Excel/PDF ناشناس‌شده بدون باز کردن مستقیم دیتابیس داخلی به اینترنت).
+   - **سوال ۶ (خطوط قرمز امنیت اطلاعات و پیام‌رسان‌ها):** سناریوی کارمندی که می‌خواهد فایل قرارداد یا اکسل مطالبات مشتریان را از طریق پیام‌رسان عمومی یا در یک اکانت عمومی چت‌بات ارسال کند — خطای امنیتی و رفتار مجاز در سی‌دلف چیست؟ (تمرکز انحصاری بر نکسوس + ناشناس‌سازی سریع + منع ورود اسناد محرمانه به ابزارهای عمومی).
+   - **سوال ۷ (نظام گزارش‌دهی هوشمند ۶ لایه):** کارکرد اصلی زنجیره ۶ لایه از کارشناس تا هیئت‌مدیره چیست؟ (پاک‌سازی، تجمیع سلسله‌مراتبی و ترجمه عمودی متناسب با سطح تصمیم‌گیری هر لایه همراه با تأیید انسانی و ردیابی به سند مبدأ).
+   - **سوال ۸ (تأیید انسانی Human-in-the-Loop و تفکیک Prototype از عملیاتی):** در پایان جلسه، یک مدیر با Google AI Studio نمونه اولیه‌ای برای چک‌لیست HSED می‌سازد؛ کدام شرط برای استفاده رسمی در شرکت الزامی است؟ (بررسی امنیتی و استقرار توسط واحد IT + الزام بازبینی و تأیید انسانی پیش از ارسال هر گزارش ایمنی).
+
+2. **Quiz Experience & Persistence (`quiz_attempts`):**
+   - Gate check: If any of the 4 modules are incomplete AND `app_settings.unlock_all_published_sessions` is `false`, display a clear lock card showing completion progress (e.g. ۲ از ۴ ماژول) and a button to return to «محتوای تعاملی جلسه».
+   - Active quiz view: Question counter (سوال X از ۸)، clean visual cards, ability to review all answers before clicking **«ثبت نهایی و محاسبه نمره»**.
+   - Grading & Results:
+     - Exact score out of 100, evaluated against `app_settings.quiz_pass_threshold` (default `70`).
+     - Persist immediately via `dataService.submitQuizAttempt(...)`.
+     - Render full **پاسخنامه تشریحی** for all 8 questions showing: انتخاب شما، پاسخ صحیح، وضعیت (صحیح ✅ / نادرست ❌) و توضیح آموزشی کامل.
+     - **Automatic Roadmap Unlock:** If `passed === true`, immediately unlock Session 2 on the Course Roadmap, refresh Dashboard KPIs (average score, completed sessions), and display an emerald success banner with a direct **«رفتن به جلسه ۲»** button.
+     - If `passed === false`, display an amber feedback card with a **«تلاش مجدد در آزمون»** button.
+     - Display a compact «تاریخچه تلاش‌های قبلی من» table below the quiz results.
+</quiz_and_progression>
+
+<build_and_deploy_safety>
+- Do NOT modify or remove `public/_redirects`, `vercel.json`, `.github/workflows/keep-alive.yml`, or `supabase_schema.sql` (unless adding a safe non-breaking index/comment).
+- Ensure every new component uses strict TypeScript types matching `src/types` and `src/services/dataService.ts`.
+- Verify that all icons come from `lucide-react` (already in `package.json`) and no missing imports or unused strict-mode errors break `npm run build`.
+</build_and_deploy_safety>
+
+<recap>
+Verify before finishing:
+1. All Prompt 1 features (3 logos, login with 30 managers + instructor, Supabase/local dual persistence, Roadmap, deployment files) remain 100% intact with zero regressions.
+2. Session 1 contains all 4 full, unabridged interactive modules: Nexus 4-scenario Mini-App Simulator (with step animation & Human-in-the-Loop stamp), 6-Layer Reporting Interactive Diagram + 6-Layer AI Ecosystem + Live Persian/English Token Counter + Anti-Hallucination Excel/LLM separation box, Interactive Filterable Map of all 14 real Seadulf software systems (Online vs. Offline) + 8 Data Governance cards, and the persisted Bottleneck Recorder with live annual hours-saved calculator.
+3. Both `🟢 مسیر مدیریتی` (with interactive glossary tooltips) and `🔵 مسیر فنی و پیشرفته` (with IT architecture callouts & JSON/Webhook views) switch smoothly across all 4 modules.
+4. All 8 scenario-based Session 1 quiz questions work end-to-end with detailed Persian answer key, database persistence, retry support, and automatic Session 2 unlock upon scoring >= 70%.
+5. Zero TypeScript errors, zero English UI leftovers, and clean `npm run build` readiness for GitHub Push -> Cloudflare Pages auto-deploy.
+</recap>

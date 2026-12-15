@@ -215,8 +215,81 @@ INSERT INTO public.app_settings (key, value_json)
 VALUES
   ('unlock_all_published_sessions', 'false'::jsonb),
   ('quiz_pass_threshold', '70'::jsonb),
-  ('custom_logos', '{"seadulf": "", "epsilon": "", "hormozganStp": ""}'::jsonb)
+  ('custom_logos', '{"seadulf": "", "epsilon": "", "hormozganStp": ""}'::jsonb),
+  (
+    'visibility_config',
+    '{"session_visibility":{"1":"visible","2":"visible","3":"hidden","4":"hidden","5":"hidden","6":"hidden","7":"hidden","8":"hidden"},"feature_visibility":{"show_assignment_tab":false,"show_discussions_tab":false,"show_phase0_checklist":true}}'::jsonb
+  )
 ON CONFLICT (key) DO NOTHING;
+
+-- 16. action_commitments (Kirkpatrick Level 3: 7-Day Workplace Action Commitments)
+CREATE TABLE IF NOT EXISTS public.action_commitments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  session_number INTEGER NOT NULL REFERENCES public.sessions(session_number) ON DELETE CASCADE,
+  department_name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  software_used TEXT NOT NULL DEFAULT '',
+  weekly_minutes_saved INTEGER NOT NULL DEFAULT 60 CHECK (weekly_minutes_saved >= 0),
+  status TEXT NOT NULL CHECK (status IN ('planned', 'in_progress', 'completed')) DEFAULT 'planned',
+  outcome_note TEXT NOT NULL DEFAULT '',
+  target_date TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_action_commitments_user ON public.action_commitments (user_id);
+
+-- 17. session_pulses (Kirkpatrick Level 1: 60-Second Executive Relevance & Engagement Pulse)
+CREATE TABLE IF NOT EXISTS public.session_pulses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  session_number INTEGER NOT NULL REFERENCES public.sessions(session_number) ON DELETE CASCADE,
+  relevance_score INTEGER NOT NULL CHECK (relevance_score BETWEEN 1 AND 5),
+  engagement_score INTEGER NOT NULL CHECK (engagement_score BETWEEN 1 AND 5),
+  apply_intent TEXT NOT NULL CHECK (apply_intent IN ('today', 'this_week', 'need_help')) DEFAULT 'this_week',
+  feedback_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_session_pulses_user_session UNIQUE (user_id, session_number)
+);
+
+-- 18. live_polls (QM Standard 5: Live Classroom Interactive Executive Polls)
+CREATE TABLE IF NOT EXISTS public.live_polls (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_number INTEGER NOT NULL REFERENCES public.sessions(session_number) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  options_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  instructor_takeaway TEXT NOT NULL DEFAULT '',
+  is_active BOOLEAN NOT NULL DEFAULT FALSE,
+  votes_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 19. it_order_canvases (Session 8: IT Tool Order Canvas & Unit AI Ambassador)
+CREATE TABLE IF NOT EXISTS public.it_order_canvases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  user_full_name TEXT NOT NULL DEFAULT '',
+  department_id TEXT NOT NULL DEFAULT '',
+  department_name TEXT NOT NULL DEFAULT '',
+  cluster_id TEXT NOT NULL DEFAULT 'blue',
+  tool_title TEXT NOT NULL,
+  source_systems_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  real_input TEXT NOT NULL DEFAULT '',
+  expected_logic TEXT NOT NULL DEFAULT '',
+  desired_nexus_output TEXT NOT NULL DEFAULT '',
+  human_approval_point TEXT NOT NULL DEFAULT '',
+  estimated_annual_hours_saved NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  ambassador_name TEXT NOT NULL DEFAULT '',
+  ambassador_role TEXT NOT NULL DEFAULT '',
+  it_validation_status TEXT NOT NULL CHECK (it_validation_status IN ('pending', 'reviewed', 'approved_poc', 'needs_clarification')) DEFAULT 'pending',
+  it_notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_it_order_canvases_user ON public.it_order_canvases (user_id);
+CREATE INDEX IF NOT EXISTS idx_it_order_canvases_cluster ON public.it_order_canvases (cluster_id);
 
 -- ==============================================================================
 -- SUPABASE STORAGE BUCKET: course-files

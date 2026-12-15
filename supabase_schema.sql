@@ -247,8 +247,40 @@ INSERT INTO public.app_settings (key, value_json)
 VALUES
   ('unlock_all_published_sessions', 'false'::jsonb),
   ('quiz_pass_threshold', '70'::jsonb),
-  ('custom_logos', '{"seadulf": "", "epsilon": "", "hormozganStp": ""}'::jsonb)
+  ('custom_logos', '{"seadulf": "", "epsilon": "", "hormozganStp": ""}'::jsonb),
+  (
+    'visibility_config',
+    '{"session_visibility":{"1":"visible","2":"visible","3":"hidden","4":"hidden","5":"hidden","6":"hidden","7":"hidden","8":"hidden"},"feature_visibility":{"show_assignment_tab":false,"show_discussions_tab":false,"show_phase0_checklist":true}}'::jsonb
+  )
 ON CONFLICT (key) DO NOTHING;
+
+-- ------------------------------------------------------------------------------
+-- 16. it_order_canvases: Session 8 IT Tool Order Canvas & Unit AI Ambassador
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.it_order_canvases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  user_full_name TEXT NOT NULL DEFAULT '',
+  department_id TEXT NOT NULL DEFAULT '',
+  department_name TEXT NOT NULL DEFAULT '',
+  cluster_id TEXT NOT NULL DEFAULT 'blue',
+  tool_title TEXT NOT NULL,
+  source_systems_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  real_input TEXT NOT NULL DEFAULT '',
+  expected_logic TEXT NOT NULL DEFAULT '',
+  desired_nexus_output TEXT NOT NULL DEFAULT '',
+  human_approval_point TEXT NOT NULL DEFAULT '',
+  estimated_annual_hours_saved NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  ambassador_name TEXT NOT NULL DEFAULT '',
+  ambassador_role TEXT NOT NULL DEFAULT '',
+  it_validation_status TEXT NOT NULL CHECK (it_validation_status IN ('pending', 'reviewed', 'approved_poc', 'needs_clarification')) DEFAULT 'pending',
+  it_notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_it_order_canvases_user ON public.it_order_canvases (user_id);
+CREATE INDEX IF NOT EXISTS idx_it_order_canvases_cluster ON public.it_order_canvases (cluster_id);
 
 -- ==============================================================================
 -- SUPABASE STORAGE BUCKET SETUP (Run in Supabase Dashboard -> Storage or SQL)

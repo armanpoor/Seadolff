@@ -5,10 +5,14 @@ import { LoginView } from './components/LoginView';
 import { AppHeader } from './components/AppHeader';
 import { AppFooter } from './components/AppFooter';
 import { DashboardView } from './components/DashboardView';
+import { ExecutiveWorkbenchView } from './components/ExecutiveWorkbenchView';
 import { SessionWorkspace } from './components/SessionWorkspace';
 import { InstructorPanelView } from './components/InstructorPanelView';
 import { ReportCardModal } from './components/ReportCardModal';
 import { InstructorPasswordModal } from './components/InstructorPasswordModal';
+import { PresentationMode } from './components/presentation/PresentationMode';
+import { PrintHandoutView } from './components/print/PrintHandoutView';
+import { CertificateModal } from './components/print/CertificateModal';
 import { BrandLogos } from './components/BrandLogos';
 
 const AppShell: React.FC = () => {
@@ -35,21 +39,28 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <AppHeader />
+    <>
+      <div id="lms-app-chrome" className="min-h-screen flex flex-col">
+        <AppHeader />
 
-      <div className="flex-1">
-        {route.view === 'dashboard' && <DashboardView />}
-        {route.view === 'session' && (
-          <SessionWorkspace sessionNumber={route.sessionNumber} />
-        )}
-        {route.view === 'instructor' && <InstructorPanelView />}
+        <div className="flex-1">
+          {route.view === 'dashboard' && <DashboardView />}
+          {route.view === 'workbench' && <ExecutiveWorkbenchView />}
+          {route.view === 'session' && (
+            <SessionWorkspace sessionNumber={route.sessionNumber} />
+          )}
+          {route.view === 'instructor' && <InstructorPanelView />}
+        </div>
+
+        <AppFooter />
+        <InstructorPasswordModal />
       </div>
 
-      <AppFooter />
       <ReportCardModal />
-      <InstructorPasswordModal />
-    </div>
+      <PresentationMode />
+      <PrintHandoutView />
+      <CertificateModal />
+    </>
   );
 };
 

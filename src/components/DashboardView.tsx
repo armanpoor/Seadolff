@@ -1,661 +1,750 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
-  Building2,
+  Award,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Clock,
-  Cpu,
-  FileText,
-  Globe,
-  HardDrive,
+  Eye,
   Lock,
   Megaphone,
   MonitorPlay,
   PlayCircle,
-  Search,
-  Sparkles,
-  Target,
-  TrendingUp,
+  Printer,
+  Radio,
+  ShieldCheck,
+  SlidersHorizontal,
+  Square,
+  X,
 } from 'lucide-react';
 import {
   COURSE_INFO,
-  ORG_UNITS,
   ORG_UNIT_MAP,
   SOFTWARE_MAP,
-  SOFTWARE_SYSTEMS,
+  TRAINING_DAYS,
 } from '../data/seadulfOrg';
 import { useLms } from '../context/LmsContext';
 import { useToast } from '../context/ToastContext';
 import type { SessionRecord } from '../types/lms';
-import { formatPersianDate, formatStudyDuration, toPersianDigits } from '../utils/persian';
-import { ComingSoonModal } from './ComingSoonModal';
+import { formatPersianDate, toPersianDigits } from '../utils/persian';
+import { LiveClassroomPollWidget } from './executive/LiveClassroomPollWidget';
+
+const PHASE0_STORAGE_KEY = 'seadulf_phase0_readiness_v1';
+
+interface Phase0State {
+  dismissed: boolean;
+  checks: {
+    aiAccess: boolean;
+    clusterFolder: boolean;
+    bottleneckForm: boolean;
+  };
+}
+
+const DEFAULT_PHASE0: Phase0State = {
+  dismissed: false,
+  checks: {
+    aiAccess: false,
+    clusterFolder: false,
+    bottleneckForm: false,
+  },
+};
+
+function loadPhase0State(): Phase0State {
+  try {
+    const raw = window.localStorage.getItem(PHASE0_STORAGE_KEY);
+    if (!raw) return DEFAULT_PHASE0;
+    const parsed = JSON.parse(raw) as Partial<Phase0State>;
+    return {
+      dismissed: Boolean(parsed.dismissed),
+      checks: {
+        aiAccess: Boolean(parsed.checks?.aiAccess),
+        clusterFolder: Boolean(parsed.checks?.clusterFolder),
+        bottleneckForm: Boolean(parsed.checks?.bottleneckForm),
+      },
+    };
+  } catch {
+    return DEFAULT_PHASE0;
+  }
+}
 
 export const DashboardView: React.FC = () => {
   const {
     currentUser,
+    userCluster,
     sessions,
+    visibleSessions,
+    getSessionVisibility,
+    settings,
     announcements,
     kpis,
-    settings,
-    presentationMode,
+    activeLivePoll,
+    instructorUnlockedForSession,
+    instructorPreviewAsManager,
+    setInstructorPreviewAsManager,
     setRoute,
+    setReportCardOpen,
+    openPresentation,
+    triggerHandoutPrint,
     evaluateSessionGate,
   } = useLms();
   const { showToast } = useToast();
 
-  const [previewSession, setPreviewSession] = useState<SessionRecord | null>(null);
-  const [orgDirectoryOpen, setOrgDirectoryOpen] = useState(false);
-  const [unitSearch, setUnitSearch] = useState('');
-  const [softwareFilter, setSoftwareFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [phase0, setPhase0] = useState<Phase0State>(() => loadPhase0State());
+  const [phase0Expanded, setPhase0Expanded] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const userUnit = currentUser ? ORG_UNIT_MAP[currentUser.department_id] : undefined;
+  const isInstructor =
+    currentUser?.role === 'instructor' || instructorUnlockedForSession;
+  const showInstructorHelper = isInstructor && !instructorPreviewAsManager;
+
+  const userUnit = currentUser
+    ? ORG_UNIT_MAP[currentUser.department_id]
+    : undefined;
 
   const userSoftwareList = useMemo(() => {
     const ids = currentUser?.software_stack_json ?? [];
     return ids.map((id) => SOFTWARE_MAP[id]).filter(Boolean);
   }, [currentUser]);
 
-  const phase1Sessions = useMemo(() => sessions.filter((s) => s.phase === 1), [sessions]);
-  const phase2Sessions = useMemo(() => sessions.filter((s) => s.phase === 2), [sessions]);
+  // Group strictly VISIBLE sessions under their Training Day headers
+  const visibleDayGroups = useMemo(() => {
+    return TRAINING_DAYS.map((day) => {
+      const daySessions = visibleSessions.filter((s) =>
+        day.sessionNumbers.includes(s.session_number)
+      );
+      return { day, sessions: daySessions };
+    }).filter((group) => group.sessions.length > 0);
+  }, [visibleSessions]);
 
-  const filteredOrgUnits = useMemo(() => {
-    const q = unitSearch.trim().toLowerCase();
-    if (!q) return ORG_UNITS;
-    return ORG_UNITS.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.domain.toLowerCase().includes(q) ||
-        u.parentDivision.toLowerCase().includes(q)
+  // Determine the single clearest active session for the Hero Card
+  const activeSessionFocus = useMemo(() => {
+    for (const s of visibleSessions) {
+      const gate = evaluateSessionGate(s.session_number);
+      if (gate.isUnlocked && !gate.isCompleted) {
+        return { session: s, gate };
+      }
+    }
+    const unlockedFallback = visibleSessions.find(
+      (s) => evaluateSessionGate(s.session_number).isUnlocked
     );
-  }, [unitSearch]);
+    const chosen = unlockedFallback ?? visibleSessions[0] ?? null;
+    return chosen
+      ? { session: chosen, gate: evaluateSessionGate(chosen.session_number) }
+      : null;
+  }, [visibleSessions, evaluateSessionGate]);
 
-  const filteredSoftware = useMemo(() => {
-    if (softwareFilter === 'all') return SOFTWARE_SYSTEMS;
-    return SOFTWARE_SYSTEMS.filter((sw) => sw.category === softwareFilter);
-  }, [softwareFilter]);
+  // Count how many sessions are currently visible to managers (for instructor helper strip)
+  const managerVisibleCount = useMemo(() => {
+    return sessions.filter(
+      (s) =>
+        (settings.visibility_config.session_visibility[s.session_number] ??
+          'hidden') !== 'hidden'
+    ).length;
+  }, [sessions, settings.visibility_config]);
 
   if (!currentUser) return null;
 
-  const handleSessionClick = (session: SessionRecord) => {
-    if (session.status === 'coming_soon') {
-      setPreviewSession(session);
-      return;
+  const savePhase0 = (next: Phase0State) => {
+    setPhase0(next);
+    try {
+      window.localStorage.setItem(PHASE0_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
     }
+  };
 
+  const togglePhase0Check = (key: keyof Phase0State['checks']) => {
+    savePhase0({
+      ...phase0,
+      checks: {
+        ...phase0.checks,
+        [key]: !phase0.checks[key],
+      },
+    });
+  };
+
+  const dismissPhase0 = () => {
+    savePhase0({ ...phase0, dismissed: true });
+  };
+
+  const phase0CheckedCount = [
+    phase0.checks.aiAccess,
+    phase0.checks.clusterFolder,
+    phase0.checks.bottleneckForm,
+  ].filter(Boolean).length;
+
+  const showPhase0Strip =
+    settings.visibility_config.feature_visibility.show_phase0_checklist &&
+    !phase0.dismissed;
+
+  const activeDayMeta = activeSessionFocus
+    ? TRAINING_DAYS.find((d) =>
+        d.sessionNumbers.includes(activeSessionFocus.session.session_number)
+      )
+    : TRAINING_DAYS[0];
+
+  const handleOpenSession = (session: SessionRecord) => {
     const gate = evaluateSessionGate(session.session_number);
     if (!gate.isUnlocked) {
-      showToast(gate.lockReason || 'این جلسه هنوز قفل است.', 'warning');
+      showToast(gate.lockReason || 'این جلسه هنوز برای ورود باز نشده است.', 'warning');
       return;
     }
-
     setRoute({ view: 'session', sessionNumber: session.session_number });
   };
 
-  const renderSessionCard = (session: SessionRecord) => {
-    const gate = evaluateSessionGate(session.session_number);
-    const isComingSoon = session.status === 'coming_soon';
-    const isPublishedLocked = session.status === 'published' && !gate.isUnlocked;
-    const isCompleted = gate.isCompleted;
-    const isActiveInProgress = session.status === 'published' && gate.isUnlocked && !isCompleted;
-
-    const statusConfig = isComingSoon
-      ? {
-          label: 'به‌زودی منتشر می‌شود',
-          textClass: 'text-slate-400',
-          borderClass: 'border-slate-800/90 hover:border-slate-700',
-          Icon: Clock,
-        }
-      : isCompleted
-      ? {
-          label: 'تکمیل‌شده',
-          textClass: 'text-emerald-400',
-          borderClass: 'border-emerald-500/35 hover:border-emerald-400/60',
-          Icon: CheckCircle2,
-        }
-      : isPublishedLocked
-      ? {
-          label: 'قفل‌شده',
-          textClass: 'text-rose-400',
-          borderClass: 'border-rose-500/30 hover:border-rose-400/50',
-          Icon: Lock,
-        }
-      : {
-          label: 'در حال مطالعه',
-          textClass: 'text-sky-400',
-          borderClass: 'border-sky-500/40 hover:border-sky-400/80',
-          Icon: PlayCircle,
-        };
-
-    const StatusIcon = statusConfig.Icon;
-
-    return (
-      <article
-        key={session.id}
-        onClick={() => handleSessionClick(session)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleSessionClick(session);
-          }
-        }}
-        className={`group glass-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all duration-200 cursor-pointer ${statusConfig.borderClass}`}
-      >
-        <div className="space-y-3.5">
-          {/* Clean Unboxed Metadata Header */}
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 text-slate-400 tabular-nums">
-              <span className="font-bold text-slate-100">
-                جلسه {toPersianDigits(session.session_number)}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{toPersianDigits(session.duration_minutes)} دقیقه</span>
-            </div>
-
-            <div className={`inline-flex items-center gap-1.5 font-semibold ${statusConfig.textClass}`}>
-              <StatusIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>{statusConfig.label}</span>
-            </div>
-          </div>
-
-          <h3 className="text-base font-bold text-slate-50 leading-relaxed group-hover:text-sky-300 transition-colors">
-            {session.title}
-          </h3>
-
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed line-clamp-3">
-            {session.summary}
-          </p>
-
-          {/* Key topics preview for Sessions 3-8 or Module count for Sessions 1-2 */}
-          {isComingSoon ? (
-            <ul className="space-y-1.5 pt-1 text-xs text-slate-300">
-              {session.topics_json.slice(0, 4).map((topic, idx) => (
-                <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                  <span className="text-sky-400/90 tabular-nums shrink-0">
-                    {toPersianDigits(idx + 1)}.
-                  </span>
-                  <span className="line-clamp-1">{topic}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-xs text-slate-300 tabular-nums">
-                <span>
-                  پیشرفت بخش‌ها: {toPersianDigits(gate.completedModules)} از{' '}
-                  {toPersianDigits(gate.totalModules)}
-                </span>
-                <span>
-                  آزمون:{' '}
-                  {gate.bestQuizScore !== null
-                    ? `${toPersianDigits(gate.bestQuizScore)}٪`
-                    : 'شرکت نشده'}
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    isCompleted ? 'bg-emerald-400' : 'bg-sky-400'
-                  }`}
-                  style={{
-                    width: `${
-                      gate.totalModules > 0
-                        ? Math.round((gate.completedModules / gate.totalModules) * 100)
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-3 pt-3 border-t border-slate-800/80">
-          {isPublishedLocked && gate.lockReason ? (
-            <p className="text-xs text-rose-300/90 leading-relaxed">{gate.lockReason}</p>
-          ) : (
-            <div className="flex items-start gap-2 text-xs text-slate-300">
-              <Target className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-              <span className="leading-relaxed line-clamp-2">
-                <strong className="font-semibold text-emerald-300">دستاورد عینی: </strong>
-                {session.outcome}
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between text-xs font-semibold pt-1">
-            <span
-              className={
-                isComingSoon
-                  ? 'text-slate-400 group-hover:text-slate-200'
-                  : isPublishedLocked
-                  ? 'text-rose-300'
-                  : 'text-sky-400 group-hover:text-sky-300'
-              }
-            >
-              {isComingSoon
-                ? 'مشاهده سرفصل و دستاورد جلسه'
-                : isPublishedLocked
-                ? 'نیازمند تکمیل پیش‌نیاز جلسه ۱'
-                : isActiveInProgress
-                ? 'ورود به محیط کارگاهی جلسه'
-                : 'مرور محتوا و تمرین‌های جلسه'}
-            </span>
-            <ArrowLeft className="h-4 w-4 text-slate-400 group-hover:text-sky-300 group-hover:-translate-x-1 transition-all" />
-          </div>
-        </div>
-      </article>
-    );
+  const handleGoVisibilityControl = () => {
+    setRoute({ view: 'instructor' });
+    window.setTimeout(() => {
+      document
+        .getElementById('instructor-visibility-control')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
   };
 
   return (
-    <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-      {/* Classroom Presentation Mode Indicator */}
-      {presentationMode && (
-        <div className="rounded-2xl border border-cyan-500/40 bg-cyan-950/40 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-cyan-100">
-          <div className="flex items-center gap-2.5">
-            <MonitorPlay className="h-5 w-5 text-cyan-300 shrink-0" />
+    <main className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      {/* ========================================================================
+          INSTRUCTOR QUIET STATUS STRIP (Only visible to instructor outside preview)
+         ======================================================================== */}
+      {showInstructorHelper && (
+        <div className="rounded-xl border border-amber-500/25 bg-amber-950/15 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 text-amber-100">
+            <SlidersHorizontal className="h-4 w-4 text-amber-400 shrink-0" />
             <span>
-              <strong>نمای ارائه کلاسی فعال است</strong> — چیدمان آماده نمایش روی ویدئوپروژکتور
-              کارگاه حضوری (ابزارهای اسلاید و چاپ در مرحله ۵ متصل می‌شوند).
+              نمای مدرس: شما همه <strong className="tabular-nums">{toPersianDigits(sessions.length)} جلسه</strong> را
+              می‌بینید؛ در حال حاضر{' '}
+              <strong className="text-amber-300 tabular-nums">
+                {toPersianDigits(managerVisibleCount)} جلسه
+              </strong>{' '}
+              برای مدیران قابل مشاهده است.
             </span>
           </div>
-          <span className="text-xs text-cyan-300">{COURSE_INFO.organizerAndInstructor}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGoVisibilityControl}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 px-3 py-1.5 font-semibold text-amber-200 transition-colors cursor-pointer"
+            >
+              <span>تنظیم دید مدیران</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInstructorPreviewAsManager(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B111E] hover:border-sky-400/50 px-3 py-1.5 font-medium text-slate-200 transition-colors cursor-pointer"
+            >
+              <Eye className="h-3.5 w-3.5 text-sky-400" />
+              <span>پیش‌نمایش دید مدیران</span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Executive Welcome Hero */}
-      <section className="glass-surface rounded-2xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span className="text-sky-400 font-semibold">{COURSE_INFO.client}</span>
-              <span aria-hidden="true">·</span>
-              <span>{COURSE_INFO.organizerAndInstructor}</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-emerald-300/90">{COURSE_INFO.supporter}</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-50 leading-snug [text-wrap:balance]">
-              {COURSE_INFO.courseTitle}
-            </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              خوش آمدید، <strong className="text-slate-100">{currentUser.full_name}</strong> (
-              {currentUser.job_title} — {currentUser.department_name}). مسیر کارگاهی شما بر اساس
-              نظام گزارش‌دهی ۶ لایه، حکمرانی داده و ساخت ابزار اختصاصی متصل به نکسوس تنظیم شده است.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+      {/* ========================================================================
+          COMPACT COLLAPSIBLE PHASE 0 READINESS STRIP (Dismissible)
+         ======================================================================== */}
+      {showPhase0Strip && (
+        <section
+          aria-label="آمادگی پیش از شروع"
+          className="rounded-xl border border-slate-800/90 bg-[#111827]/90 overflow-hidden"
+        >
+          <div className="px-5 py-3.5 flex items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => setRoute({ view: 'session', sessionNumber: 1 })}
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm px-5 py-3 transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => setPhase0Expanded((prev) => !prev)}
+              aria-expanded={phase0Expanded}
+              className="flex flex-wrap items-center gap-2.5 text-right flex-1 min-w-0 cursor-pointer"
             >
-              <PlayCircle className="h-4 w-4" />
-              <span>ادامه جلسه اول</span>
-            </button>
-            {settings.unlock_all_published_sessions && (
-              <span className="text-xs text-emerald-300 font-medium">
-                قفل جلسات منتشرشده توسط مدرس باز شده است
+              <ShieldCheck className="h-4 w-4 text-sky-400 shrink-0" />
+              <span className="text-sm font-semibold text-slate-100">
+                آمادگی پیش از شروع (فاز صفر)
               </span>
-            )}
-          </div>
-        </div>
-      </section>
+              <span className="text-xs text-slate-400 tabular-nums">
+                · {toPersianDigits(phase0CheckedCount)} از {toPersianDigits(3)} مورد آماده
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 mr-auto sm:mr-2">
+                <span>{phase0Expanded ? 'بستن فهرست' : 'بررسی سریع'}</span>
+                {phase0Expanded ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </span>
+            </button>
 
-      {/* Live Announcements Banner */}
-      {announcements.length > 0 && (
-        <section aria-label="اطلاعیه‌های کارگاهی" className="space-y-3">
-          {announcements.map((ann) => (
-            <div
-              key={ann.id}
-              className={`rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
-                ann.priority === 'important'
-                  ? 'bg-sky-950/40 border-sky-500/35'
-                  : 'bg-slate-900/65 border-slate-800'
-              }`}
+            <button
+              type="button"
+              onClick={dismissPhase0}
+              title="دیگر نمایش نده"
+              aria-label="بستن نوار آمادگی"
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800/70 transition-colors shrink-0 cursor-pointer"
             >
-              <div className="flex items-start gap-3.5 min-w-0">
-                <Megaphone
-                  className={`h-5 w-5 mt-0.5 shrink-0 ${
-                    ann.priority === 'important' ? 'text-sky-400' : 'text-amber-400'
-                  }`}
-                />
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className={`font-semibold ${
-                        ann.priority === 'important' ? 'text-sky-300' : 'text-amber-300'
-                      }`}
-                    >
-                      {ann.priority === 'important' ? 'اطلاعیه مهم کارگاه' : 'یادآوری امنیتی'}
-                    </span>
-                    <span className="text-slate-600" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-slate-400">{formatPersianDate(ann.created_at)}</span>
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-100">{ann.title}</h2>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{ann.content}</p>
-                </div>
-              </div>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {phase0Expanded && (
+            <div className="border-t border-slate-800/80 px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#0B111E]/60">
+              {(
+                [
+                  {
+                    key: 'aiAccess' as const,
+                    title: 'دسترسی پایدار به ابزار AI',
+                    desc: 'مرورگر و حساب چت هوشمند روی لپ‌تاپ یا موبایل آماده است.',
+                  },
+                  {
+                    key: 'clusterFolder' as const,
+                    title: 'پوشه فایل تمرینی ناشناس‌شده',
+                    desc: `فایل نمونه ${userCluster.shortTitle} بدون نام اشخاص و کد محرمانه.`,
+                  },
+                  {
+                    key: 'bottleneckForm' as const,
+                    title: 'فرم ۳ دقیقه‌ای گلوگاه واحد',
+                    desc: 'یک کار زمان‌بر تکراری واحد خود را برای تمرین در نظر گرفته‌اید.',
+                  },
+                ] as const
+              ).map((item) => {
+                const checked = phase0.checks[item.key];
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => togglePhase0Check(item.key)}
+                    className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-right transition-colors cursor-pointer ${
+                      checked
+                        ? 'border-emerald-500/35 bg-emerald-950/20'
+                        : 'border-slate-800 bg-[#111827] hover:border-slate-700'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                    ) : (
+                      <Square className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
+                    )}
+                    <div className="space-y-1">
+                      <p
+                        className={`text-xs font-semibold ${
+                          checked ? 'text-emerald-200 line-through' : 'text-slate-100'
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          )}
         </section>
       )}
 
-      {/* Manager 4-KPI Summary Strip */}
-      <section aria-label="شاخص‌های عملکرد آموزشی مدیر" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Course Progress */}
-        <div className="glass-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">پیشرفت کلی دوره</span>
-            <TrendingUp className="h-4 w-4 text-sky-400" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2 tabular-nums">
-            <p className="text-2xl font-bold text-slate-50">
-              {toPersianDigits(kpis.completedSessionsCount)} از{' '}
-              {toPersianDigits(kpis.totalSessionsCount)}{' '}
-              <span className="text-sm font-medium text-slate-400">جلسه</span>
-            </p>
-            <span className="text-sm font-semibold text-sky-400">
-              {toPersianDigits(kpis.overallProgressPercent)}٪
-            </span>
-          </div>
-          <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-l from-sky-400 to-cyan-300 transition-all duration-500"
-              style={{ width: `${Math.max(kpis.overallProgressPercent, 4)}%` }}
-            />
-          </div>
-        </div>
+      {/* ========================================================================
+          SINGLE FOCAL HERO CARD: «گام فعلی شما»
+         ======================================================================== */}
+      <section aria-label="گام فعلی شما">
+        <div className="exec-surface rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <span className="font-semibold text-sky-400">گام فعلی شما</span>
+                {activeDayMeta && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeDayMeta.title}</span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span className={userCluster.textClass}>{userCluster.badgeText}</span>
+              </div>
 
-        {/* KPI 2: Average Scores */}
-        <div className="glass-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">میانگین نمرات آزمون‌ها و تکالیف</span>
-            <Sparkles className="h-4 w-4 text-emerald-400" />
-          </div>
-          <p className="text-2xl font-bold text-slate-50 tabular-nums">
-            {kpis.averageScorePercent !== null
-              ? `${toPersianDigits(kpis.averageScorePercent)}٪`
-              : 'در انتظار ثبت'}
-          </p>
-          <p className="text-xs text-slate-400 tabular-nums">
-            حد نصاب قبولی آزمون‌ها: {toPersianDigits(settings.quiz_pass_threshold)}٪
-          </p>
-        </div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-50 leading-snug [text-wrap:balance]">
+                {activeSessionFocus
+                  ? `جلسه ${toPersianDigits(activeSessionFocus.session.session_number)}: ${activeSessionFocus.session.title}`
+                  : `خوش آمدید، ${currentUser.full_name}`}
+              </h1>
 
-        {/* KPI 3: Studied Resources */}
-        <div className="glass-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">منابع و فایل‌های مطالعه‌شده</span>
-            <FileText className="h-4 w-4 text-cyan-400" />
-          </div>
-          <p className="text-2xl font-bold text-slate-50 tabular-nums">
-            {toPersianDigits(kpis.studiedFilesCount)}{' '}
-            <span className="text-sm font-medium text-slate-400">
-              از {toPersianDigits(kpis.totalPublishedFilesCount)} منبع
-            </span>
-          </p>
-          <p className="text-xs text-slate-400">اسلایدها، چک‌لیست‌ها و کاربرگ‌های کارگاهی</p>
-        </div>
-
-        {/* KPI 4: Total Study Time */}
-        <div className="glass-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">زمان کل حضور و مطالعه در سامانه</span>
-            <Clock className="h-4 w-4 text-amber-400" />
-          </div>
-          <p className="text-2xl font-bold text-slate-50 tabular-nums">
-            {formatStudyDuration(kpis.totalStudySeconds)}
-          </p>
-          <p className="text-xs text-slate-400">ثبت خودکار هنگام حضور فعال در جلسات</p>
-        </div>
-      </section>
-
-      {/* 8-Session Course Roadmap */}
-      <section aria-label="نقشه راه ۸ جلسه دوره" className="space-y-8">
-        {/* Phase 1 */}
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-800/90 pb-3">
-            <div>
-              <p className="text-xs font-semibold text-sky-400">فاز اول · جلسات ۱ تا ۳ (۶ ساعت)</p>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-50 mt-0.5">
-                حکمرانی داده، مهندسی دستورالعمل اجرایی و گزارش‌دهی ۶ لایه
-              </h2>
-            </div>
-            <span className="text-xs text-slate-400">
-              جلسات ۱ و ۲ منتشرشده · جلسه ۳ به‌زودی
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {phase1Sessions.map(renderSessionCard)}
-          </div>
-        </div>
-
-        {/* Phase 2 */}
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-800/90 pb-3">
-            <div>
-              <p className="text-xs font-semibold text-cyan-400">فاز دوم · جلسات ۴ تا ۸ (۱۰ ساعت)</p>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-50 mt-0.5">
-                دستیار دانش سازمانی، ساخت اپلیکیشن اختصاصی مدیران و اتصال امن به نکسوس
-              </h2>
-            </div>
-            <span className="text-xs text-slate-400">
-              ساخت ابزار اختصاصی هر واحد + Demo Day نهایی
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {phase2Sessions.map(renderSessionCard)}
-          </div>
-        </div>
-      </section>
-
-      {/* Manager Unit Profile & Seadulf 23 Units / 14 Software Systems Explorer */}
-      <section className="glass-surface rounded-2xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs text-sky-400 font-semibold">
-              <Building2 className="h-4 w-4" />
-              <span>پروفایل سازمانی واحد شما و نقشه سامانه‌های سی‌دلف</span>
-            </div>
-            <h2 className="text-lg font-bold text-slate-50">
-              {userUnit ? userUnit.name : currentUser.department_name}
-            </h2>
-            {userUnit && (
-              <p className="text-xs text-slate-400">
-                زیرمجموعه: {userUnit.parentDivision} · قلمرو: {userUnit.domain}
+              <p className="text-[15px] text-slate-300 leading-7">
+                {activeSessionFocus
+                  ? activeSessionFocus.session.summary
+                  : 'جلسات آموزشی به‌زودی توسط مدرس دوره برای شما فعال خواهد شد.'}
               </p>
+            </div>
+
+            {/* Single Primary CTA */}
+            {activeSessionFocus && (
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSession(activeSessionFocus.session)}
+                  className="inline-flex items-center justify-center gap-2.5 h-12 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm px-6 transition-colors whitespace-nowrap cursor-pointer shadow-lg shadow-sky-500/15"
+                >
+                  <PlayCircle className="h-4.5 w-4.5 shrink-0" />
+                  <span>ورود به جلسه فعال</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReportCardOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-slate-400 hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  <Award className="h-3.5 w-3.5" />
+                  <span>مشاهده کارنامه و پیشرفت</span>
+                </button>
+              </div>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setOrgDirectoryOpen((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:border-sky-400/60 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BookOpen className="h-4 w-4 text-sky-400" />
-            <span>
-              {orgDirectoryOpen
-                ? 'بستن نقشه کل ۲۳ واحد و ۱۴ سامانه'
-                : 'مشاهده کل ۲۳ واحد و ۱۴ سامانه سی‌دلف'}
-            </span>
-          </button>
-        </div>
-
-        {/* Current User's Unit Summary & Software Stack */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {userUnit && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-slate-200">
-                وظایف و خروجی‌های کلیدی واحد (کاندیدای هوشمندسازی)
-              </h3>
-              <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
-                {userUnit.keyDuties.map((duty, i) => (
-                  <li key={i} className="flex items-start gap-2.5 leading-relaxed">
-                    <span className="text-sky-400 font-bold tabular-nums shrink-0">
-                      {toPersianDigits(i + 1)}.
-                    </span>
-                    <span>{duty}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-2 border-t border-slate-800/70">
-                <p className="text-xs text-slate-400">
-                  <strong className="text-slate-200">خروجی‌های اصلی: </strong>
-                  {userUnit.primaryOutputs.join(' · ')}
-                </p>
-              </div>
+          {/* Slim Progress Indicator (Computed strictly against currently visible sessions) */}
+          <div className="pt-5 border-t border-slate-800/80 space-y-2 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-300 font-medium">
+                پیشرفت شما در جلسات فعال فعلی:{' '}
+                <strong className="text-slate-50">
+                  {toPersianDigits(kpis.completedSessionsCount)} از{' '}
+                  {toPersianDigits(kpis.totalSessionsCount)} جلسه
+                </strong>
+                {kpis.averageScorePercent !== null && (
+                  <span className="text-slate-400">
+                    {' '}
+                    · میانگین آزمون: {toPersianDigits(kpis.averageScorePercent)}٪
+                  </span>
+                )}
+              </span>
+              <span className="font-semibold text-sky-400">
+                {toPersianDigits(kpis.overallProgressPercent)}٪
+              </span>
             </div>
-          )}
-
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-200">
-              سامانه‌های مورد استفاده واحد شما (مرزبندی آنلاین و آفلاین)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {userSoftwareList.map((sw) => (
-                <div
-                  key={sw.id}
-                  className="rounded-xl bg-slate-950/60 border border-slate-800/90 p-3.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-100">{sw.name}</span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
-                        sw.category === 'online' ? 'text-sky-400' : 'text-amber-300'
-                      }`}
-                    >
-                      {sw.category === 'online' ? (
-                        <>
-                          <Globe className="h-3 w-3" /> آنلاین
-                        </>
-                      ) : (
-                        <>
-                          <HardDrive className="h-3 w-3" /> آفلاین
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    {sw.integrationPattern}
-                  </p>
-                </div>
-              ))}
+            <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-sky-400 transition-all duration-500"
+                style={{ width: `${kpis.overallProgressPercent}%` }}
+              />
             </div>
           </div>
         </div>
+      </section>
 
-        {/* Expandable Complete 23-Unit & 14-Software Directory */}
-        {orgDirectoryOpen && (
-          <div className="pt-6 border-t border-slate-800 space-y-6">
-            {/* 14 Software Ecosystem */}
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-cyan-400" />
-                  <span>اکوسیستم ۱۴ سامانه واقعی شرکت سی‌دلف</span>
-                </h3>
-                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800">
-                  {(
-                    [
-                      { key: 'all', label: `همه (${toPersianDigits(14)})` },
-                      { key: 'online', label: `آنلاین / تحت وب (${toPersianDigits(7)})` },
-                      { key: 'offline', label: `آفلاین / تخصصی (${toPersianDigits(7)})` },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setSoftwareFilter(tab.key)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        softwareFilter === tab.key
-                          ? 'bg-sky-500 text-slate-950 font-bold'
-                          : 'text-slate-400 hover:text-slate-100'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+      {/* ========================================================================
+          LIVE CLASSROOM POLL (Only appears when instructor activates a live poll)
+         ======================================================================== */}
+      {activeLivePoll && (
+        <section aria-label="نظرسنجی زنده کلاسی" className="space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-sky-400">
+            <Radio className="h-4 w-4" />
+            <span>نظرسنجی زنده کلاسی فعال است</span>
+          </div>
+          <LiveClassroomPollWidget />
+        </section>
+      )}
+
+      {/* ========================================================================
+          VISIBLE TRAINING DAYS & SESSIONS ONLY (Zero Hidden-Day Clutter!)
+         ======================================================================== */}
+      <section aria-label="جلسات فعال دوره" className="space-y-8">
+        {visibleDayGroups.length === 0 ? (
+          <div className="exec-surface rounded-2xl p-10 text-center space-y-2">
+            <Clock className="h-6 w-6 text-slate-500 mx-auto" />
+            <p className="text-base font-semibold text-slate-200">
+              در حال حاضر جلسه‌ای برای نمایش فعال نشده است
+            </p>
+            <p className="text-sm text-slate-400">
+              به‌محض آغاز کلاس و فعال‌سازی روز اول توسط مدرس، جلسات شما در همین بخش ظاهر می‌شوند.
+            </p>
+          </div>
+        ) : (
+          visibleDayGroups.map(({ day, sessions: daySessions }) => (
+            <div key={day.dayNumber} className="space-y-4">
+              {/* Calm Day Header */}
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 border-b border-slate-800/70 pb-3">
+                <div className="space-y-0.5">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-50">
+                    {day.label}: {day.title}
+                  </h2>
+                  <p className="text-xs text-slate-400">{day.subtitle}</p>
                 </div>
+                <span className="text-xs text-slate-500 tabular-nums shrink-0">
+                  {toPersianDigits(daySessions.length)} جلسه · هر جلسه ۶۰ دقیقه مفید
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredSoftware.map((sw) => (
-                  <div
-                    key={sw.id}
-                    className="rounded-xl bg-slate-950/60 border border-slate-800/80 p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-100">{sw.name}</span>
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          sw.category === 'online' ? 'text-sky-400' : 'text-amber-300'
-                        }`}
-                      >
-                        {sw.category === 'online' ? 'آنلاین · قابل اتصال IT' : 'آفلاین · خروجی امن'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">{sw.description}</p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">{sw.securityNote}</p>
-                  </div>
-                ))}
+              {/* Clean 2-Column Session Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {daySessions.map((session) => {
+                  const gate = evaluateSessionGate(session.session_number);
+                  const vis = getSessionVisibility(session.session_number);
+                  const isLocked = !gate.isUnlocked;
+                  const isCompleted = gate.isCompleted;
+                  const pct =
+                    gate.totalModules > 0
+                      ? Math.round((gate.completedModules / gate.totalModules) * 100)
+                      : 0;
+
+                  return (
+                    <article
+                      key={session.id}
+                      onClick={() => handleOpenSession(session)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleOpenSession(session);
+                        }
+                      }}
+                      className={`group exec-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 transition-colors cursor-pointer ${
+                        isLocked
+                          ? 'opacity-80 hover:border-slate-700'
+                          : 'hover:border-sky-500/45'
+                      }`}
+                    >
+                      <div className="space-y-3.5">
+                        {/* Quiet Top Metadata */}
+                        <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span className="font-semibold text-slate-200">
+                              جلسه {toPersianDigits(session.session_number)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{toPersianDigits(session.duration_minutes)} دقیقه</span>
+                          </div>
+
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-medium ${
+                              isCompleted
+                                ? 'text-emerald-400'
+                                : isLocked
+                                ? 'text-amber-300'
+                                : 'text-sky-400'
+                            }`}
+                          >
+                            {isCompleted ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>تکمیل‌شده</span>
+                              </>
+                            ) : isLocked ? (
+                              <>
+                                <Lock className="h-3.5 w-3.5" />
+                                <span>
+                                  {vis === 'locked_preview' ? 'به‌زودی باز می‌شود' : 'قفل‌شده'}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                <span>آماده ورود</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+
+                        {/* Session Title & Crisp Summary */}
+                        <div className="space-y-2">
+                          <h3 className="text-base sm:text-[17px] font-bold text-slate-50 leading-relaxed group-hover:text-sky-300 transition-colors">
+                            {session.title}
+                          </h3>
+                          <p className="text-sm text-slate-400 leading-7 line-clamp-2">
+                            {session.summary}
+                          </p>
+                        </div>
+
+                        {/* 3-Step Progress Strip */}
+                        {!isLocked && (
+                          <div className="space-y-1.5 pt-1 tabular-nums">
+                            <div className="flex items-center justify-between text-xs text-slate-400">
+                              <span>
+                                گام‌ها: {toPersianDigits(gate.completedModules)} از{' '}
+                                {toPersianDigits(gate.totalModules)}
+                              </span>
+                              <span>
+                                آزمون:{' '}
+                                {gate.bestQuizScore !== null
+                                  ? `${toPersianDigits(gate.bestQuizScore)}٪`
+                                  : 'در انتظار'}
+                              </span>
+                            </div>
+                            <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  isCompleted ? 'bg-emerald-400' : 'bg-sky-400'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Clean Card Footer */}
+                      <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-800/80">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+                            isLocked
+                              ? 'text-slate-500'
+                              : 'text-sky-400 group-hover:text-sky-300'
+                          }`}
+                        >
+                          <span>
+                            {isLocked
+                              ? 'منتظر بازگشایی توسط مدرس'
+                              : isCompleted
+                              ? 'مرور و فایل‌های جلسه'
+                              : 'ورود به جلسه'}
+                          </span>
+                          {!isLocked && (
+                            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+                          )}
+                        </span>
+
+                        {!isLocked &&
+                          (session.session_number === 1 || session.session_number === 2) && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  triggerHandoutPrint(session.session_number);
+                                }}
+                                title="چاپ / دانلود جزوه PDF جلسه"
+                                className="inline-flex items-center gap-1 h-8 rounded-lg border border-slate-800 bg-[#0B111E] hover:border-slate-700 px-2.5 text-xs text-slate-300 hover:text-slate-100 transition-colors cursor-pointer"
+                              >
+                                <Printer className="h-3.5 w-3.5 text-slate-400" />
+                                <span>جزوه</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openPresentation(session.session_number);
+                                }}
+                                title="نمای ارائه کلاسی"
+                                className="inline-flex items-center gap-1 h-8 rounded-lg border border-slate-800 bg-[#0B111E] hover:border-slate-700 px-2.5 text-xs text-slate-300 hover:text-slate-100 transition-colors cursor-pointer"
+                              >
+                                <MonitorPlay className="h-3.5 w-3.5 text-slate-400" />
+                                <span>ارائه</span>
+                              </button>
+                            </div>
+                          )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+      {/* ========================================================================
+          QUIET COLLAPSIBLE DETAILS: Announcements & Your Cluster Desk Info
+         ======================================================================== */}
+      <section className="exec-surface rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setDetailsOpen((prev) => !prev)}
+          aria-expanded={detailsOpen}
+          className="w-full px-6 py-4 flex items-center justify-between gap-4 text-right hover:bg-slate-800/25 transition-colors cursor-pointer"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            <Megaphone className="h-4 w-4 text-sky-400 shrink-0" />
+            <span className="font-semibold text-slate-200">
+              اطلاعیه‌های دوره و مشخصات میز خوشه‌ای شما
+            </span>
+            {announcements.length > 0 && (
+              <span className="text-xs text-slate-400 tabular-nums">
+                · {toPersianDigits(announcements.length)} اطلاعیه
+              </span>
+            )}
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 shrink-0">
+            <span>{detailsOpen ? 'بستن' : 'مشاهده'}</span>
+            {detailsOpen ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </span>
+        </button>
+
+        {detailsOpen && (
+          <div className="border-t border-slate-800/80 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 bg-[#0B111E]/50">
+            {/* Cluster & Unit Summary */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-100">
+                  میز خوشه‌ای شما: {userCluster.name}
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium ${userCluster.bgTintClass} ${userCluster.borderClass} ${userCluster.textClass}`}
+                >
+                  {userCluster.badgeText}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {userCluster.description}
+              </p>
+              <div className="text-xs text-slate-400 space-y-1.5 pt-2 border-t border-slate-800/70">
+                <p>
+                  <strong className="text-slate-200">واحد سازمانی شما:</strong>{' '}
+                  {userUnit ? userUnit.name : currentUser.department_name}
+                </p>
+                <p>
+                  <strong className="text-slate-200">سامانه‌های اصلی میز:</strong>{' '}
+                  {userSoftwareList.length > 0
+                    ? userSoftwareList.map((sw) => sw.name).join('، ')
+                    : userCluster.systemsSummary}
+                </p>
+                <p>
+                  <strong className="text-slate-200">ساختار دوره:</strong>{' '}
+                  {COURSE_INFO.durationLabel}
+                </p>
               </div>
             </div>
 
-            {/* 23 Official Units */}
+            {/* Announcements */}
             <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="text-sm font-bold text-slate-100">
-                  فهرست ۲۳ واحد رسمی سازمانی سی‌دلف ({toPersianDigits(filteredOrgUnits.length)} واحد)
-                </h3>
-                <div className="relative w-full sm:w-72">
-                  <Search className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={unitSearch}
-                    onChange={(e) => setUnitSearch(e.target.value)}
-                    placeholder="جستجوی نام واحد یا حوزه..."
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 pr-9 pl-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredOrgUnits.map((unit, idx) => (
-                  <div
-                    key={unit.id}
-                    className="rounded-xl bg-slate-950/50 border border-slate-800/80 p-4 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-slate-100">
-                        {toPersianDigits(idx + 1)}. {unit.name}
-                      </span>
+              <h3 className="text-sm font-bold text-slate-100">اطلاعیه‌های مدرس</h3>
+              {announcements.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  اطلاعیه‌ای ثبت نشده است.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {announcements.slice(0, 3).map((ann) => (
+                    <div
+                      key={ann.id}
+                      className="rounded-xl border border-slate-800/80 bg-[#111827] p-4 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span
+                          className={
+                            ann.priority === 'important'
+                              ? 'text-sky-400 font-semibold'
+                              : 'text-amber-300 font-semibold'
+                          }
+                        >
+                          {ann.priority === 'important'
+                            ? 'اطلاعیه مهم'
+                            : 'یادآوری امنیتی'}
+                        </span>
+                        <span>{formatPersianDate(ann.created_at)}</span>
+                      </div>
+                      <p className="text-xs font-bold text-slate-100">{ann.title}</p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {ann.content}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-sky-300/85">{unit.parentDivision}</p>
-                    <p className="text-xs text-slate-400 leading-relaxed">{unit.domain}</p>
-                    <p className="text-[11px] text-slate-500">
-                      سامانه‌ها:{' '}
-                      {unit.softwareIds
-                        .map((id) => SOFTWARE_MAP[id]?.name)
-                        .filter(Boolean)
-                        .join('، ')}
-                    </p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
       </section>
-
-      <ComingSoonModal session={previewSession} onClose={() => setPreviewSession(null)} />
     </main>
   );
 };
